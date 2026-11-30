@@ -18,6 +18,7 @@ import ca.utoronto.csc207.geochallenge.use_cases.auth.LoginInteractor;
 import ca.utoronto.csc207.geochallenge.use_cases.auth.LogoutInteractor;
 import ca.utoronto.csc207.geochallenge.use_cases.auth.RegisterInteractor;
 import ca.utoronto.csc207.geochallenge.use_cases.auth.UserSession;
+import com.example.gameround.Round;
 
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
@@ -34,21 +35,22 @@ public final class Main {
     }
 
     public static void main(String[] args) {
-        SwingUtilities.invokeLater(() -> {
-            try {
-                MainFrame mainFrame = createMainFrame();
-                mainFrame.setVisible(true);
-            }
-            catch (IllegalArgumentException exception) {
-                JOptionPane.showMessageDialog(
-                        null,
-                        "The application is not configured. Set SUPABASE_URL and "
-                                + "SUPABASE_PUBLISHABLE_KEY, then restart.\n\n"
-                                + "See .env.example for the expected variable names.",
-                        "Configuration required",
-                        JOptionPane.ERROR_MESSAGE);
-            }
-        });
+//        SwingUtilities.invokeLater(() -> {
+//            try {
+//                MainFrame mainFrame = createMainFrame();
+//                mainFrame.setVisible(true);
+//            }
+//            catch (IllegalArgumentException exception) {
+//                JOptionPane.showMessageDialog(
+//                        null,
+//                        "The application is not configured. Set SUPABASE_URL and "
+//                                + "SUPABASE_PUBLISHABLE_KEY, then restart.\n\n"
+//                                + "See .env.example for the expected variable names.",
+//                        "Configuration required",
+//                        JOptionPane.ERROR_MESSAGE);
+//            }
+//        });
+        Round.runRounds(5);
     }
 
     /** Creates and connects every outer implementation needed by the account-access flow. */
