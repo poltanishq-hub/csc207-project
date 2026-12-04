@@ -109,11 +109,9 @@ public final class InMemoryLeaderboardRepository implements LeaderboardRepositor
 
             entries.add(new LeaderboardEntry(
                     i + 1,
-                    r.getUserId(),
                     username,
                     displayName,
-                    r.getTotalScore(),
-                    r.getCompletedAt()
+                    r
             ));
         }
 
