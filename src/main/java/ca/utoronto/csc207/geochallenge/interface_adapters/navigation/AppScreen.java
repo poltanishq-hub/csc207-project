@@ -5,6 +5,5 @@ public enum AppScreen {
     LOGIN,
     REGISTER,
     HOME,
-    LEADERBOARD,
-    FRIENDS
+    GAME
 }

@@ -1,30 +1,17 @@
 package ca.utoronto.csc207.geochallenge;
 
-import ca.utoronto.csc207.geochallenge.frameworks_and_drivers.api.HttpTransport;
 import ca.utoronto.csc207.geochallenge.frameworks_and_drivers.api.JavaHttpTransport;
 import ca.utoronto.csc207.geochallenge.frameworks_and_drivers.data_access.SupabaseAuthGateway;
 import ca.utoronto.csc207.geochallenge.frameworks_and_drivers.data_access.SupabaseConfiguration;
-import ca.utoronto.csc207.geochallenge.frameworks_and_drivers.data_access.SupabaseFriendshipRepository;
-import ca.utoronto.csc207.geochallenge.frameworks_and_drivers.data_access.SupabaseLeaderboardRepository;
-import ca.utoronto.csc207.geochallenge.frameworks_and_drivers.data_access.SupabaseRestClient;
-import ca.utoronto.csc207.geochallenge.frameworks_and_drivers.data_access.SupabaseResultRepository;
-import ca.utoronto.csc207.geochallenge.frameworks_and_drivers.data_access.SupabaseSessionStore;
 import ca.utoronto.csc207.geochallenge.frameworks_and_drivers.session.InMemoryUserSession;
-import ca.utoronto.csc207.geochallenge.frameworks_and_drivers.swing.FriendsView;
 import ca.utoronto.csc207.geochallenge.frameworks_and_drivers.swing.HomeView;
-import ca.utoronto.csc207.geochallenge.frameworks_and_drivers.swing.LeaderboardView;
 import ca.utoronto.csc207.geochallenge.frameworks_and_drivers.swing.LoginView;
 import ca.utoronto.csc207.geochallenge.frameworks_and_drivers.swing.MainFrame;
 import ca.utoronto.csc207.geochallenge.frameworks_and_drivers.swing.RegisterView;
 import ca.utoronto.csc207.geochallenge.interface_adapters.controllers.AuthController;
-import ca.utoronto.csc207.geochallenge.interface_adapters.controllers.FriendsController;
-import ca.utoronto.csc207.geochallenge.interface_adapters.controllers.LeaderboardController;
+import ca.utoronto.csc207.geochallenge.interface_adapters.navigation.AppScreen;
 import ca.utoronto.csc207.geochallenge.interface_adapters.navigation.DelegatingAppNavigator;
 import ca.utoronto.csc207.geochallenge.interface_adapters.presenters.AuthPresenter;
-import ca.utoronto.csc207.geochallenge.interface_adapters.presenters.FriendsPresenter;
-import ca.utoronto.csc207.geochallenge.interface_adapters.presenters.LeaderboardPresenter;
-import ca.utoronto.csc207.geochallenge.interface_adapters.view_models.FriendsViewModel;
-import ca.utoronto.csc207.geochallenge.interface_adapters.view_models.LeaderboardViewModel;
 import ca.utoronto.csc207.geochallenge.interface_adapters.view_models.LoginViewModel;
 import ca.utoronto.csc207.geochallenge.interface_adapters.view_models.RegisterViewModel;
 import ca.utoronto.csc207.geochallenge.use_cases.auth.AuthGateway;
@@ -32,11 +19,6 @@ import ca.utoronto.csc207.geochallenge.use_cases.auth.LoginInteractor;
 import ca.utoronto.csc207.geochallenge.use_cases.auth.LogoutInteractor;
 import ca.utoronto.csc207.geochallenge.use_cases.auth.RegisterInteractor;
 import ca.utoronto.csc207.geochallenge.use_cases.auth.UserSession;
-import ca.utoronto.csc207.geochallenge.use_cases.challenge.ResultRepository;
-import ca.utoronto.csc207.geochallenge.use_cases.friends.FriendshipRepository;
-import ca.utoronto.csc207.geochallenge.use_cases.friends.ManageFriendsInteractor;
-import ca.utoronto.csc207.geochallenge.use_cases.leaderboard.GetLeaderboardInteractor;
-import ca.utoronto.csc207.geochallenge.use_cases.leaderboard.LeaderboardRepository;
 
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
@@ -70,59 +52,31 @@ public final class Main {
         });
     }
 
-    /** Creates and connects every outer implementation needed by the application flows. */
+    /** Creates and connects every outer implementation needed by the account-access flow. */
     static MainFrame createMainFrame() {
         SupabaseConfiguration configuration = SupabaseConfiguration.fromEnvironment();
-        HttpTransport httpTransport = new JavaHttpTransport(HttpClient.newBuilder()
-                .connectTimeout(CONNECT_TIMEOUT)
-                .build());
-        SupabaseSessionStore sessionStore = new SupabaseSessionStore();
-        SupabaseRestClient restClient = new SupabaseRestClient(configuration, httpTransport, sessionStore);
-
-        AuthGateway authGateway = new SupabaseAuthGateway(configuration, httpTransport, sessionStore);
+        AuthGateway authGateway = new SupabaseAuthGateway(
+                configuration,
+                new JavaHttpTransport(HttpClient.newBuilder()
+                        .connectTimeout(CONNECT_TIMEOUT)
+                        .build()));
         UserSession userSession = new InMemoryUserSession();
 
-        // P1 Data Access Gateways
-        @SuppressWarnings("unused") // Ready for P2 (SubmitGuess) and P4 (GetDailyResult) wiring
-        ResultRepository resultRepository = new SupabaseResultRepository(restClient);
-        FriendshipRepository friendshipRepository = new SupabaseFriendshipRepository(restClient);
-        LeaderboardRepository leaderboardRepository =
-                new SupabaseLeaderboardRepository(restClient, friendshipRepository);
-
-        DelegatingAppNavigator navigator = new DelegatingAppNavigator();
-        Clock clock = Clock.systemDefaultZone();
-
-        // Auth flow (P3)
         LoginViewModel loginViewModel = new LoginViewModel();
         RegisterViewModel registerViewModel = new RegisterViewModel();
-        AuthPresenter authPresenter = new AuthPresenter(loginViewModel, registerViewModel, navigator);
-        AuthController authController = new AuthController(
-                new RegisterInteractor(authGateway, userSession, authPresenter.registerOutputBoundary()),
-                new LoginInteractor(authGateway, userSession, authPresenter.loginOutputBoundary()),
-                new LogoutInteractor(authGateway, userSession, authPresenter.logoutOutputBoundary()));
+        DelegatingAppNavigator navigator = new DelegatingAppNavigator();
+        AuthPresenter presenter = new AuthPresenter(loginViewModel, registerViewModel, navigator);
 
-        // Leaderboard & Friends flows (P1)
-        LeaderboardViewModel leaderboardViewModel = new LeaderboardViewModel();
-        LeaderboardPresenter leaderboardPresenter = new LeaderboardPresenter(leaderboardViewModel);
-        LeaderboardController leaderboardController = new LeaderboardController(
-                new GetLeaderboardInteractor(leaderboardRepository, leaderboardPresenter));
+        AuthController controller = new AuthController(
+                new RegisterInteractor(authGateway, userSession, presenter.registerOutputBoundary()),
+                new LoginInteractor(authGateway, userSession, presenter.loginOutputBoundary()),
+                new LogoutInteractor(authGateway, userSession, presenter.logoutOutputBoundary()));
 
-        FriendsViewModel friendsViewModel = new FriendsViewModel();
-        FriendsPresenter friendsPresenter = new FriendsPresenter(friendsViewModel);
-        FriendsController friendsController = new FriendsController(
-                new ManageFriendsInteractor(friendshipRepository, friendsPresenter));
-
-        // Swing Views
-        LoginView loginView = new LoginView(authController, navigator, loginViewModel);
-        RegisterView registerView = new RegisterView(authController, navigator, registerViewModel);
-        HomeView homeView = new HomeView(authController, userSession, clock, navigator);
-        LeaderboardView leaderboardView = new LeaderboardView(
-                leaderboardController, leaderboardViewModel, userSession, navigator, clock);
-        FriendsView friendsView = new FriendsView(
-                friendsController, friendsViewModel, userSession, navigator);
-
-        MainFrame mainFrame = new MainFrame(
-                loginView, registerView, homeView, leaderboardView, friendsView);
+        LoginView loginView = new LoginView(controller, navigator, loginViewModel);
+        RegisterView registerView = new RegisterView(controller, navigator, registerViewModel);
+        HomeView homeView = new HomeView(controller, userSession, Clock.systemDefaultZone(),
+                () -> navigator.show(AppScreen.GAME));
+        MainFrame mainFrame = new MainFrame(loginView, registerView, homeView);
         navigator.setDelegate(mainFrame);
         return mainFrame;
     }
