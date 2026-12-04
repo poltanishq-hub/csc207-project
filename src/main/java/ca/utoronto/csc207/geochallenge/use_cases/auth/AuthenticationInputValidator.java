@@ -32,9 +32,12 @@ final class AuthenticationInputValidator {
     }
 
     private static boolean isValidEmail(String email) {
-        return email != null
-                && email.length() <= 254
-                && email.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
+        if (email == null) {
+            return false;
+        }
+        String trimmedEmail = email.trim();
+        return trimmedEmail.length() <= 254
+                && trimmedEmail.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
     }
 
     private static boolean isValidPassword(char[] password) {
