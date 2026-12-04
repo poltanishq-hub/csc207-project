@@ -21,8 +21,8 @@ public final class RoundResult {
         if (locationId == null || locationId.trim().isEmpty()) {
             throw new IllegalArgumentException("Location ID is required.");
         }
-        if (guess == null) {
-            throw new IllegalArgumentException("Guess location is required.");
+        if (guess == null && (distanceKm != 0 || score != 0)) {
+            throw new IllegalArgumentException("An unanswered round must have zero score and no distance.");
         }
         if (!Double.isFinite(distanceKm) || distanceKm < 0.0) {
             throw new IllegalArgumentException("Distance must be a finite non-negative number.");
@@ -35,6 +35,10 @@ public final class RoundResult {
         this.guess = guess;
         this.distanceKm = distanceKm;
         this.score = score;
+    }
+
+    public static RoundResult missed(int roundNumber, String locationId) {
+        return new RoundResult(roundNumber, locationId, null, 0, 0);
     }
 
     public int getRoundNumber() {
@@ -66,12 +70,14 @@ public final class RoundResult {
                 Double.compare(that.distanceKm, distanceKm) == 0 &&
                 score == that.score &&
                 locationId.equals(that.locationId) &&
-                Double.compare(guess.getLatitude(), that.guess.getLatitude()) == 0 &&
-                Double.compare(guess.getLongitude(), that.guess.getLongitude()) == 0;
+                (guess == null || that.guess == null ? guess == that.guess
+                        : Double.compare(guess.getLatitude(), that.guess.getLatitude()) == 0
+                        && Double.compare(guess.getLongitude(), that.guess.getLongitude()) == 0);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(roundNumber, locationId, guess.getLatitude(), guess.getLongitude(), distanceKm, score);
+        return Objects.hash(roundNumber, locationId, guess == null ? null : guess.getLatitude(),
+                guess == null ? null : guess.getLongitude(), distanceKm, score);
     }
 }

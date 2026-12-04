@@ -33,16 +33,28 @@ public final class SupabaseAuthGateway implements AuthGateway {
     private final SupabaseConfiguration configuration;
     private final HttpTransport httpTransport;
     private final ObjectMapper objectMapper;
+    private final SupabaseSessionStore sessionStore;
 
     public SupabaseAuthGateway(SupabaseConfiguration configuration, HttpTransport httpTransport) {
-        this(configuration, httpTransport, new ObjectMapper());
+        this(configuration, httpTransport, new ObjectMapper(), new SupabaseSessionStore());
+    }
+
+    public SupabaseAuthGateway(SupabaseConfiguration configuration, HttpTransport httpTransport,
+                               SupabaseSessionStore sessionStore) {
+        this(configuration, httpTransport, new ObjectMapper(), sessionStore);
     }
 
     SupabaseAuthGateway(SupabaseConfiguration configuration, HttpTransport httpTransport,
                         ObjectMapper objectMapper) {
+        this(configuration, httpTransport, objectMapper, new SupabaseSessionStore());
+    }
+
+    SupabaseAuthGateway(SupabaseConfiguration configuration, HttpTransport httpTransport,
+                        ObjectMapper objectMapper, SupabaseSessionStore sessionStore) {
         this.configuration = java.util.Objects.requireNonNull(configuration, "Configuration is required.");
         this.httpTransport = java.util.Objects.requireNonNull(httpTransport, "HTTP transport is required.");
         this.objectMapper = java.util.Objects.requireNonNull(objectMapper, "Object mapper is required.");
+        this.sessionStore = java.util.Objects.requireNonNull(sessionStore, "Session store is required.");
     }
 
     @Override
@@ -120,12 +132,11 @@ public final class SupabaseAuthGateway implements AuthGateway {
     }
 
     /**
-     * The application does not persist an Auth token, so local session clearing is sufficient.
-     * A future persistent-token session implementation may revoke its token here.
+     * Clears any in-memory provider access token; no token is written to disk.
      */
     @Override
     public void logout() {
-        // No provider call: this gateway retains no server session or access token.
+        sessionStore.clear();
     }
 
     private AuthenticationResult profileFromAuthenticationResponse(String authenticationBody)
@@ -144,7 +155,11 @@ public final class SupabaseAuthGateway implements AuthGateway {
         if (!isSuccess(profileResponse)) {
             return AuthenticationResult.failure(mapProfileFailure(profileResponse));
         }
-        return parseProfile(profileResponse.getBody(), userId);
+        AuthenticationResult result = parseProfile(profileResponse.getBody(), userId);
+        if (result.isSuccess()) {
+            sessionStore.setAccessToken(accessToken);
+        }
+        return result;
     }
 
     private HttpResponseData sendJson(String method, String pathAndQuery, String body, String accessToken)
