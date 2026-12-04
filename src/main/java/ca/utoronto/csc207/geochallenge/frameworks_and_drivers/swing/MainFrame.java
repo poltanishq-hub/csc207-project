@@ -3,6 +3,8 @@ package ca.utoronto.csc207.geochallenge.frameworks_and_drivers.swing;
 import ca.utoronto.csc207.geochallenge.interface_adapters.navigation.AppNavigator;
 import ca.utoronto.csc207.geochallenge.interface_adapters.navigation.AppScreen;
 
+import com.example.swing.Game_Screen;
+import javax.swing.JOptionPane;
 import javax.swing.BorderFactory;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -18,6 +20,7 @@ public final class MainFrame extends JFrame implements AppNavigator {
     private final CardLayout cardLayout = new CardLayout();
     private final JPanel cards = new JPanel(cardLayout);
     private final Runnable homeRefresh;
+    private JPanel gameCard;
 
     /**
      * Temporary constructor retained until the composition root is wired in Step 7.
@@ -52,6 +55,23 @@ public final class MainFrame extends JFrame implements AppNavigator {
         if (!SwingUtilities.isEventDispatchThread()) {
             SwingUtilities.invokeLater(() -> show(screen));
             return;
+        }
+        if (screen == AppScreen.GAME && gameCard == null) {
+            try {
+                Game_Screen game = new Game_Screen();
+                gameCard = game.createPanel(() -> {
+                    show(AppScreen.HOME);
+                    cards.remove(gameCard);
+                    gameCard = null;
+                });
+                cards.add(gameCard, AppScreen.GAME.name());
+                pack();
+            } catch (IllegalStateException exception) {
+                JOptionPane.showMessageDialog(this,
+                        "Could not open the challenge. Check your MAPILLARY_ACCESS_TOKEN.",
+                        "Challenge unavailable", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
         }
         if (screen == AppScreen.HOME) {
             homeRefresh.run();

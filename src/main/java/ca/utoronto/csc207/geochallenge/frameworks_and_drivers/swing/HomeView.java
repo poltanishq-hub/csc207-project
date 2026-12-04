@@ -33,14 +33,14 @@ public final class HomeView extends JPanel {
     private final JButton friendsButton = new JButton("Friends");
     private final JButton logoutButton = new JButton("Log out");
 
-    public HomeView(AuthController controller, UserSession userSession, Clock clock) {
+    public HomeView(AuthController controller, UserSession userSession, Clock clock, Runnable playChallenge) {
         super(new BorderLayout(12, 12));
         this.controller = Objects.requireNonNull(controller, "Controller is required.");
         this.userSession = Objects.requireNonNull(userSession, "User session is required.");
         this.clock = Objects.requireNonNull(clock, "Clock is required.");
 
         buildLayout();
-        bindActions();
+        bindActions(playChallenge);
         refresh();
     }
 
@@ -61,8 +61,8 @@ public final class HomeView extends JPanel {
         add(statusLabel, BorderLayout.SOUTH);
     }
 
-    private void bindActions() {
-        playButton.addActionListener(event -> showPendingMessage("Challenge play"));
+    private void bindActions(Runnable playChallenge) {
+        playButton.addActionListener(event -> playChallenge.run());
         leaderboardButton.addActionListener(event -> showPendingMessage("Leaderboards"));
         friendsButton.addActionListener(event -> showPendingMessage("Friends"));
         logoutButton.addActionListener(event -> submitLogout());

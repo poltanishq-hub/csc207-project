@@ -33,6 +33,8 @@ public class Game_Screen {
     private static final String FINAL_CARD = "FINAL";
 
     public JFrame frame;
+    private final JPanel gamePanel = new JPanel(new BorderLayout());
+    private boolean closed;
 
     private JLabel imageLabel;
     private JLabel scoreLabel;
@@ -154,19 +156,30 @@ public class Game_Screen {
                 new BorderLayout()
         );
 
+        frame.setContentPane(createPanel(frame::dispose));
+        frame.setLocationRelativeTo(null);
+        frame.setVisible(true);
+    }
+
+    /** Builds a fresh five-round challenge on the Swing event thread. */
+    public JPanel createPanel(Runnable returnHome) {
+        gamePanel.setPreferredSize(new Dimension(1000, 680));
         mapService.loadMap();
 
         mapService.enableUserMarker();
 
         buildTopPanel();
         buildCenterPanel();
-        buildBottomPanel();
-
-        frame.setLocationRelativeTo(null);
-
-        frame.setVisible(true);
-
+        buildBottomPanel(returnHome);
         loadFirstRound();
+        return gamePanel;
+    }
+
+    public void close() {
+        closed = true;
+        gameTimer.stop();
+        if (initialImageWorker != null) initialImageWorker.cancel(true);
+        if (preloadWorker != null) preloadWorker.cancel(true);
     }
 
 
@@ -264,7 +277,7 @@ public class Game_Screen {
         topPanel.add(roundLabel, BorderLayout.CENTER);
         topPanel.add(rightSlot, BorderLayout.EAST);
 
-        frame.add(
+        gamePanel.add(
                 topPanel,
                 BorderLayout.NORTH
         );
@@ -371,7 +384,7 @@ public class Game_Screen {
                 FINAL_CARD
         );
 
-        frame.add(
+        gamePanel.add(
                 screenPanel,
                 BorderLayout.CENTER
         );
@@ -382,7 +395,7 @@ public class Game_Screen {
     // BOTTOM PANEL
     // ==================================================
 
-    private void buildBottomPanel() {
+    private void buildBottomPanel(Runnable returnHome) {
 
         JPanel bottomPanel = new JPanel(
                 new BorderLayout()
@@ -447,12 +460,18 @@ public class Game_Screen {
         leftPanel.add(scoreLabel);
         centerPanel.add(changeButton);
         rightPanel.add(confirmButton);
+        JButton leave = new JButton("Return home");
+        leave.addActionListener(event -> {
+            close();
+            returnHome.run();
+        });
+        rightPanel.add(leave);
 
         bottomPanel.add(leftPanel, BorderLayout.WEST);
         bottomPanel.add(centerPanel, BorderLayout.CENTER);
         bottomPanel.add(rightPanel, BorderLayout.EAST);
 
-        frame.add(
+        gamePanel.add(
                 bottomPanel,
                 BorderLayout.SOUTH
         );
@@ -602,6 +621,7 @@ public class Game_Screen {
 
                     @Override
                     protected void done() {
+                        if (closed) return;
 
                         if (initialImageWorker == this) {
                             initialImageWorker = null;
@@ -742,11 +762,13 @@ public class Game_Screen {
                          * process() and done() both drain it.
                          * A result cannot be consumed twice.
                          */
+                        if (closed) return;
                         drainPendingPreloadResults();
                     }
 
                     @Override
                     protected void done() {
+                        if (closed) return;
 
                         if (preloadWorker == this) {
                             preloadWorker = null;

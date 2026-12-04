@@ -9,6 +9,7 @@ import ca.utoronto.csc207.geochallenge.frameworks_and_drivers.swing.LoginView;
 import ca.utoronto.csc207.geochallenge.frameworks_and_drivers.swing.MainFrame;
 import ca.utoronto.csc207.geochallenge.frameworks_and_drivers.swing.RegisterView;
 import ca.utoronto.csc207.geochallenge.interface_adapters.controllers.AuthController;
+import ca.utoronto.csc207.geochallenge.interface_adapters.navigation.AppScreen;
 import ca.utoronto.csc207.geochallenge.interface_adapters.navigation.DelegatingAppNavigator;
 import ca.utoronto.csc207.geochallenge.interface_adapters.presenters.AuthPresenter;
 import ca.utoronto.csc207.geochallenge.interface_adapters.view_models.LoginViewModel;
@@ -18,7 +19,6 @@ import ca.utoronto.csc207.geochallenge.use_cases.auth.LoginInteractor;
 import ca.utoronto.csc207.geochallenge.use_cases.auth.LogoutInteractor;
 import ca.utoronto.csc207.geochallenge.use_cases.auth.RegisterInteractor;
 import ca.utoronto.csc207.geochallenge.use_cases.auth.UserSession;
-import com.example.gameround.Round;
 
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
@@ -35,22 +35,21 @@ public final class Main {
     }
 
     public static void main(String[] args) {
-//        SwingUtilities.invokeLater(() -> {
-//            try {
-//                MainFrame mainFrame = createMainFrame();
-//                mainFrame.setVisible(true);
-//            }
-//            catch (IllegalArgumentException exception) {
-//                JOptionPane.showMessageDialog(
-//                        null,
-//                        "The application is not configured. Set SUPABASE_URL and "
-//                                + "SUPABASE_PUBLISHABLE_KEY, then restart.\n\n"
-//                                + "See .env.example for the expected variable names.",
-//                        "Configuration required",
-//                        JOptionPane.ERROR_MESSAGE);
-//            }
-//        });
-        Round.runRounds(5);
+        SwingUtilities.invokeLater(() -> {
+            try {
+                MainFrame mainFrame = createMainFrame();
+                mainFrame.setVisible(true);
+            }
+            catch (IllegalArgumentException exception) {
+                JOptionPane.showMessageDialog(
+                        null,
+                        "The application is not configured. Set SUPABASE_URL and "
+                                + "SUPABASE_PUBLISHABLE_KEY, then restart.\n\n"
+                                + "See .env.example for the expected variable names.",
+                        "Configuration required",
+                        JOptionPane.ERROR_MESSAGE);
+            }
+        });
     }
 
     /** Creates and connects every outer implementation needed by the account-access flow. */
@@ -75,7 +74,8 @@ public final class Main {
 
         LoginView loginView = new LoginView(controller, navigator, loginViewModel);
         RegisterView registerView = new RegisterView(controller, navigator, registerViewModel);
-        HomeView homeView = new HomeView(controller, userSession, Clock.systemDefaultZone());
+        HomeView homeView = new HomeView(controller, userSession, Clock.systemDefaultZone(),
+                () -> navigator.show(AppScreen.GAME));
         MainFrame mainFrame = new MainFrame(loginView, registerView, homeView);
         navigator.setDelegate(mainFrame);
         return mainFrame;
