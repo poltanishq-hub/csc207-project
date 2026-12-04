@@ -17,6 +17,12 @@ class ScoreServiceImplementationTest {
     }
 
     @Test
+    void twoThousandKilometresEarns1839Points() {
+        double longitude = Math.toDegrees(2000.0 / 6371.0);
+        assertEquals(1839, scoreService.getScore(new double[]{0, 0}, new double[]{0, longitude}));
+    }
+
+    @Test
     void exactGuessShouldReceive5000Points() {
 
         double[] userLocation = {43.6532, -79.3832};

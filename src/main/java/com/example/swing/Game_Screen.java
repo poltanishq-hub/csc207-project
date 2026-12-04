@@ -1,7 +1,10 @@
 
 package com.example.swing;
 
-import com.example.gameround.LocationRandomizer;
+import com.example.gameround.DailyGameSession;
+import ca.utoronto.csc207.geochallenge.use_cases.challenge.ResultRepository;
+import java.time.Clock;
+import java.util.UUID;
 import com.example.gameround.SequentialRoundImagePreloader;
 import com.example.mapillary_API.MapillaryServiceImplementation;
 import com.example.maps.MapServiceImplementation;
@@ -23,7 +26,9 @@ public class Game_Screen {
 
     private static final int TOTAL_ROUNDS = 5;
     private static final int ROUND_TIME_SECONDS = 120;
-    private static final int MAX_LOCATION_ATTEMPTS = 25;
+    private JButton leaveButton;
+    private boolean retrySave;
+    private boolean saving;
 
     private static final long INITIAL_RETRY_DELAY_MS = 1000;
     private static final long MAX_RETRY_DELAY_MS = 15000;
@@ -95,8 +100,17 @@ public class Game_Screen {
     private final ScoreService scoreService =
             ScoreServiceFactory.getScoreService();
 
-    private final LocationRandomizer randomizer =
-            new LocationRandomizer();
+    private final DailyGameSession session;
+    private final ResultRepository resultRepository;
+
+    public Game_Screen() {
+        this(new DailyGameSession(UUID.randomUUID(), Clock.systemUTC()), null);
+    }
+
+    public Game_Screen(DailyGameSession session, ResultRepository resultRepository) {
+        this.session = session;
+        this.resultRepository = resultRepository;
+    }
 
     private final Timer_in_Swing gameTimer =
             new Timer_in_Swing(ROUND_TIME_SECONDS);
@@ -104,8 +118,7 @@ public class Game_Screen {
     /*
      * Centralized retry policy.
      *
-     * searchForRoundData() below performs 25 location attempts.
-     * If that batch fails, this helper retries the SAME round.
+     * Retry the assigned image without changing the daily target.
      */
     private final SequentialRoundImagePreloader<RoundData>
             roundImagePreloader =
@@ -431,7 +444,9 @@ public class Game_Screen {
 
         confirmButton.addActionListener(event -> {
 
-            if (initialImageLoadFailed) {
+            if (retrySave) {
+                saveCompletedGame();
+            } else if (initialImageLoadFailed) {
 
                 loadFirstRound();
 
@@ -460,12 +475,12 @@ public class Game_Screen {
         leftPanel.add(scoreLabel);
         centerPanel.add(changeButton);
         rightPanel.add(confirmButton);
-        JButton leave = new JButton("Return home");
-        leave.addActionListener(event -> {
+        leaveButton = new JButton("Return home");
+        leaveButton.addActionListener(event -> {
             close();
             returnHome.run();
         });
-        rightPanel.add(leave);
+        rightPanel.add(leaveButton);
 
         bottomPanel.add(leftPanel, BorderLayout.WEST);
         bottomPanel.add(centerPanel, BorderLayout.CENTER);
@@ -479,93 +494,14 @@ public class Game_Screen {
 
 
     // ==================================================
-    // SEARCH FOR ONE IMAGE
-    //
-    // One batch contains 25 candidate locations.
-    // ==================================================
-
-    private RoundData searchForRoundData(
-            int targetRound) throws Exception {
-
-        Exception lastError = null;
-
-        for (
-                int attempt = 1;
-                attempt <= MAX_LOCATION_ATTEMPTS;
-                attempt++
-        ) {
-
-            if (Thread.currentThread().isInterrupted()) {
-
-                throw new InterruptedException(
-                        "Image search was interrupted."
-                );
-            }
-
-            try {
-
-                double[] candidateLocation =
-                        randomizer.generateLocation();
-
-                System.out.println(
-                        "Round " + targetRound
-                                + " | Attempt " + attempt
-                                + "/" + MAX_LOCATION_ATTEMPTS
-                                + " | Latitude: "
-                                + candidateLocation[0]
-                                + " | Longitude: "
-                                + candidateLocation[1]
-                );
-
-                BufferedImage image =
-                        mapillaryService.getImage(
-                                candidateLocation[0],
-                                candidateLocation[1]
-                        );
-
-                if (image == null) {
-                    continue;
-                }
-
-                double[] actualLocation =
-                        mapillaryService.getImageLocation();
-
-                if (!isValidCoordinate(actualLocation)) {
-                    continue;
-                }
-
-                return new RoundData(
-                        image,
-                        actualLocation
-                );
-
-            } catch (InterruptedException exception) {
-
-                Thread.currentThread().interrupt();
-
-                throw exception;
-
-            } catch (Exception exception) {
-
-                lastError = exception;
-
-                System.err.println(
-                        "Round " + targetRound
-                                + " | Attempt " + attempt
-                                + " failed: "
-                                + exception.getMessage()
-                );
-            }
+    // Fetch the same image on every attempt, including after transient failures.
+    private RoundData searchForRoundData(int targetRound) throws Exception {
+        BufferedImage image = mapillaryService.getImage(session.target(targetRound));
+        double[] location = mapillaryService.getImageLocation();
+        if (image == null || !isValidCoordinate(location)) {
+            throw new java.io.IOException("Daily target unavailable for round " + targetRound);
         }
-
-        throw new Exception(
-                "No usable image found for round "
-                        + targetRound
-                        + " after "
-                        + MAX_LOCATION_ATTEMPTS
-                        + " attempts.",
-                lastError
-        );
+        return new RoundData(image, location);
     }
 
     private boolean isValidCoordinate(double[] coordinate) {
@@ -1083,6 +1019,7 @@ public class Game_Screen {
             );
         }
 
+        session.record(roundNumber, latestUserMarker, imageLocation, (int) currentScore);
         totalScore += currentScore;
 
         roundScores.add(
@@ -1111,6 +1048,52 @@ public class Game_Screen {
         );
 
         confirmButton.setEnabled(true);
+        if (roundNumber == TOTAL_ROUNDS && resultRepository != null) {
+            saveCompletedGame();
+        }
+    }
+
+    private void saveCompletedGame() {
+        if (saving) return;
+        saving = true;
+        retrySave = false;
+        confirmButton.setEnabled(false);
+        leaveButton.setEnabled(false);
+        confirmButton.setText("Saving score…");
+        new SwingWorker<Void, Void>() {
+            @Override
+            protected Void doInBackground() {
+                session.save(resultRepository);
+                return null;
+            }
+
+            @Override
+            protected void done() {
+                saving = false;
+                leaveButton.setEnabled(true);
+                confirmButton.setEnabled(true);
+                try {
+                    get();
+                    confirmButton.setText("View Final Results");
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    saveFailed();
+                } catch (ExecutionException e) {
+                    if (e.getCause() instanceof IllegalStateException) {
+                        confirmButton.setText("View Final Results");
+                        JOptionPane.showMessageDialog(gamePanel, "Today's score was already recorded.");
+                    } else {
+                        saveFailed();
+                    }
+                }
+            }
+        }.execute();
+    }
+
+    private void saveFailed() {
+        retrySave = true;
+        confirmButton.setText("Retry save");
+        scoreLabel.setText("Score could not be saved. Retry before leaving.");
     }
 
     private void updateScoreLabel() {

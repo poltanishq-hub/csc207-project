@@ -78,38 +78,28 @@ public final class SupabaseResultRepository implements ResultRepository {
         dailyBody.put("total_score", result.getTotalScore());
         dailyBody.put("completed_at", result.getCompletedAt().toString());
 
-        HttpResponseData dailyResponse = restClient.post(
-                "rest/v1/geochallenge_daily_results",
-                dailyBody.toString(),
-                "return=minimal");
-
-        if (dailyResponse.getStatusCode() == 409) {
-            throw new IllegalStateException("A completed result already exists for user "
-                    + result.getUserId() + " on " + result.getChallengeDate());
-        }
-        if (!SupabaseRestClient.isSuccess(dailyResponse)) {
-            throw new DataAccessException("Could not save daily challenge result.");
-        }
-
-        ArrayNode roundsBody = mapper.createArrayNode();
+        ArrayNode roundsBody = dailyBody.putArray("rounds");
         for (RoundResult round : result.getRoundResults()) {
             ObjectNode roundNode = roundsBody.addObject();
-            roundNode.put("daily_result_id", result.getId().toString());
             roundNode.put("round_number", round.getRoundNumber());
             roundNode.put("location_id", round.getLocationId());
-            roundNode.put("guess_lat", round.getGuess().getLatitude());
-            roundNode.put("guess_lon", round.getGuess().getLongitude());
-            roundNode.put("distance_km", round.getDistanceKm());
+            if (round.getGuess() != null) {
+                roundNode.put("guess_lat", round.getGuess().getLatitude());
+                roundNode.put("guess_lon", round.getGuess().getLongitude());
+                roundNode.put("distance_km", round.getDistanceKm());
+            }
             roundNode.put("score", round.getScore());
         }
 
-        HttpResponseData roundsResponse = restClient.post(
-                "rest/v1/geochallenge_round_results",
-                roundsBody.toString(),
-                "return=minimal");
-
-        if (!SupabaseRestClient.isSuccess(roundsResponse)) {
-            throw new DataAccessException("Could not save round breakdown results.");
+        ObjectNode arguments = mapper.createObjectNode();
+        arguments.set("result", dailyBody);
+        HttpResponseData response = restClient.post("rest/v1/rpc/geochallenge_save_result",
+                arguments.toString(), "return=minimal");
+        if (response.getStatusCode() == 409) {
+            throw new IllegalStateException("A completed result already exists for this challenge.");
+        }
+        if (!SupabaseRestClient.isSuccess(response)) {
+            throw new DataAccessException("Could not save daily challenge result.");
         }
     }
 }

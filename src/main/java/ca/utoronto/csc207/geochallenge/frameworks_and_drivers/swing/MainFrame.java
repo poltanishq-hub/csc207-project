@@ -23,6 +23,7 @@ public final class MainFrame extends JFrame implements AppNavigator {
     private final Runnable leaderboardRefresh;
     private final Runnable friendsRefresh;
     private JPanel gameCard;
+    private java.util.function.Supplier<Game_Screen> gameFactory = Game_Screen::new;
 
     /**
      * Temporary constructor retained until full composition root wiring.
@@ -43,6 +44,13 @@ public final class MainFrame extends JFrame implements AppNavigator {
                      LeaderboardView leaderboardView, FriendsView friendsView) {
         this(loginView, registerView, homeView, leaderboardView, friendsView,
                 homeView::refresh, leaderboardView::refresh, friendsView::refresh);
+    }
+
+    public MainFrame(LoginView login, RegisterView register, HomeView home,
+                     LeaderboardView leaderboard, FriendsView friends,
+                     java.util.function.Supplier<Game_Screen> gameFactory) {
+        this(login, register, home, leaderboard, friends);
+        this.gameFactory = gameFactory;
     }
 
     private MainFrame(JPanel loginView, JPanel registerView, JPanel homeView,
@@ -74,7 +82,7 @@ public final class MainFrame extends JFrame implements AppNavigator {
         }
         if (screen == AppScreen.GAME && gameCard == null) {
             try {
-                Game_Screen game = new Game_Screen();
+                Game_Screen game = gameFactory.get();
                 gameCard = game.createPanel(() -> {
                     show(AppScreen.HOME);
                     cards.remove(gameCard);

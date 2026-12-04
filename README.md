@@ -60,3 +60,7 @@ Do not create a class just to fill a folder. Add classes when there is a defined
 ## Secrets
 
 Never commit API keys, database passwords, or service-role credentials. Put local configuration in an ignored `.env` file or environment variables and document safe setup with placeholders in `.env.example` if needed.
+
+### Database setup for daily scores
+
+Apply [the results and social migration](docs/supabase/geochallenge_results_and_social.sql) after the profile schema and before running the updated client. Existing installations should reapply the migration to install the atomic score-saving function and support rounds that expired without a guess. The game uses `MAPILLARY_ACCESS_TOKEN` to fetch the five images assigned to the Toronto challenge date.

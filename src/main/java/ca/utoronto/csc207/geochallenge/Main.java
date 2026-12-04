@@ -39,6 +39,8 @@ import ca.utoronto.csc207.geochallenge.use_cases.friends.ManageFriendsInteractor
 import ca.utoronto.csc207.geochallenge.use_cases.leaderboard.GetLeaderboardInteractor;
 import ca.utoronto.csc207.geochallenge.use_cases.leaderboard.LeaderboardRepository;
 
+import com.example.gameround.DailyGameSession;
+import com.example.swing.Game_Screen;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import java.net.http.HttpClient;
@@ -83,7 +85,6 @@ public final class Main {
         AuthGateway authGateway = new SupabaseAuthGateway(configuration, httpTransport, sessionStore);
         UserSession userSession = new InMemoryUserSession();
 
-        @SuppressWarnings("unused")
         ResultRepository resultRepository = new SupabaseResultRepository(restClient);
         FriendshipRepository friendshipRepository = new SupabaseFriendshipRepository(restClient);
         LeaderboardRepository leaderboardRepository =
@@ -120,7 +121,9 @@ public final class Main {
                 friendsController, friendsViewModel, userSession, navigator);
 
         MainFrame mainFrame = new MainFrame(
-                loginView, registerView, homeView, leaderboardView, friendsView);
+                loginView, registerView, homeView, leaderboardView, friendsView,
+                () -> new Game_Screen(new DailyGameSession(
+                        userSession.currentUser().orElseThrow().getUserId(), clock), resultRepository));
         navigator.setDelegate(mainFrame);
         return mainFrame;
     }

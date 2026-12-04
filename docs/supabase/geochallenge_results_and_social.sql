@@ -54,6 +54,53 @@ create table if not exists public.geochallenge_round_results (
 );
 
 -- ============================================================================
+-- An expired round has no guess or distance and earns zero. Existing rows remain valid.
+alter table public.geochallenge_round_results
+    alter column guess_lat drop not null,
+    alter column guess_lon drop not null,
+    alter column distance_km drop not null;
+alter table public.geochallenge_round_results drop constraint if exists geochallenge_round_guess_consistent;
+alter table public.geochallenge_round_results add constraint geochallenge_round_guess_consistent check (
+    (guess_lat is not null and guess_lon is not null and distance_km is not null)
+    or (guess_lat is null and guess_lon is null and distance_km is null and score = 0)
+);
+
+-- PostgREST executes this function in one transaction under the caller's RLS policies.
+create or replace function public.geochallenge_save_result(result jsonb) returns void
+language plpgsql security invoker set search_path = '' as $$
+declare
+    result_id uuid := (result->>'id')::uuid;
+    owner_id uuid := (result->>'user_id')::uuid;
+    play_date date := (result->>'challenge_date')::date;
+    points integer;
+begin
+    if jsonb_array_length(result->'rounds') is distinct from 5 then
+        raise exception 'A daily result requires five rounds';
+    end if;
+    select sum(r.score) into points from jsonb_to_recordset(result->'rounds') as r(score integer);
+    if points is distinct from (result->>'total_score')::integer then
+        raise exception 'Daily total does not match round scores';
+    end if;
+    insert into public.geochallenge_daily_results(id,user_id,challenge_date,total_score,completed_at)
+    values(result_id, owner_id, play_date, points, (result->>'completed_at')::timestamptz)
+    on conflict (user_id, challenge_date) do nothing;
+    if not found then
+        -- A retry after a lost response can acknowledge this exact submission.
+        if exists (select 1 from public.geochallenge_daily_results
+                   where id = result_id and user_id = owner_id and challenge_date = play_date) then
+            return;
+        end if;
+        raise unique_violation using message = 'This daily challenge is already complete';
+    end if;
+    insert into public.geochallenge_round_results
+        (daily_result_id, round_number, location_id, guess_lat, guess_lon, distance_km, score)
+    select result_id, r.* from jsonb_to_recordset(result->'rounds') as
+        r(round_number integer, location_id text, guess_lat float8, guess_lon float8, distance_km float8, score integer);
+end;
+$$;
+revoke all on function public.geochallenge_save_result(jsonb) from public;
+grant execute on function public.geochallenge_save_result(jsonb) to authenticated;
+
 -- 3. FRIENDSHIPS TABLE
 -- ============================================================================
 create table if not exists public.geochallenge_friendships (

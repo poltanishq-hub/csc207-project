@@ -60,8 +60,8 @@ public class ChallengePresenter implements GetDailyResultOutputBoundary {
         // For now we show the location ID. Replace this once the team decides
         // how to look up a name from the ID.
         String targetName = String.valueOf(round.getLocationId());
-        String guess = String.format("%.2f, %.2f", round.getGuess().getLatitude(), round.getGuess().getLongitude());
-        String distance = String.format("%,.0f kilo meters", round.getDistanceKm());
+        String guess = round.getGuess() == null ? "No guess" : String.format("%.2f, %.2f", round.getGuess().getLatitude(), round.getGuess().getLongitude());
+        String distance = round.getGuess() == null ? "—" : String.format("%,.0f kilo meters", round.getDistanceKm());
         String points = String.format("%,d", round.getScore());
 
         return new ResultViewModel.RoundRow(roundNumber, targetName, guess, distance, points);

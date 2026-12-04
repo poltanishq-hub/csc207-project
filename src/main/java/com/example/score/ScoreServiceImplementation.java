@@ -5,8 +5,6 @@ import com.example.maps.DistanceCalculator;
 public class ScoreServiceImplementation
         implements ScoreService {
 
-    private double score = 0d;
-
     @Override
     public double getScore(
             double[] userMarkerLocation,
@@ -18,27 +16,7 @@ public class ScoreServiceImplementation
                         imageLocation
                 );
 
-        final int tuningConstant = 3000;
-
-        double ratioDistanceTuningConstant =
-                -Math.pow(
-                        distance / tuningConstant,
-                        2
-                );
-
-        score =
-                Math.max(
-                        Math.round(
-                                5000
-                                        * Math.pow(
-                                        Math.E,
-                                        ratioDistanceTuningConstant
-                                )
-                        ),
-                        0
-                );
-
-        return score;
+        return Math.round(5000 * Math.exp(-distance / 2000.0));
     }
 
     @Override

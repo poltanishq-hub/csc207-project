@@ -69,16 +69,14 @@ class SupabaseResultRepositoryTest {
     @Test
     void savesDailyResultAndFiveRounds() {
         FakeTransport transport = new FakeTransport(
-                new HttpResponseData(201, ""),
                 new HttpResponseData(201, ""));
         SupabaseResultRepository repository = repository(transport, "token-abc");
 
         DailyResult result = sampleDailyResult();
         repository.saveCompletedResult(result);
 
-        assertEquals(2, transport.requests.size());
-        assertEquals("/rest/v1/geochallenge_daily_results", transport.requests.get(0).uri().getPath());
-        assertEquals("/rest/v1/geochallenge_round_results", transport.requests.get(1).uri().getPath());
+        assertEquals(1, transport.requests.size());
+        assertEquals("/rest/v1/rpc/geochallenge_save_result", transport.requests.get(0).uri().getPath());
     }
 
     @Test

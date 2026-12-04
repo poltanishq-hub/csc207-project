@@ -125,6 +125,17 @@ public class MapillaryServiceImplementation {
                         + "&bbox=" + bbox
                         + "&limit=" + MAX_METADATA_RESULTS;
 
+        return loadImage(requestUrl, null);
+    }
+
+    public BufferedImage getImage(String imageId) throws Exception {
+        String url = "https://graph.mapillary.com/" + imageId
+                + "?fields=id,thumb_2048_url,thumb_1024_url,geometry,computed_geometry";
+        return loadImage(url, imageId);
+    }
+
+    private BufferedImage loadImage(String requestUrl, String imageId) throws Exception {
+        imageLocation = null;
         HttpRequest metadataRequest =
                 HttpRequest.newBuilder()
                         .uri(URI.create(requestUrl))
@@ -163,7 +174,10 @@ public class MapillaryServiceImplementation {
                         metadataResponse.body()
                 );
 
-        JsonNode data = root.path("data");
+        if (imageId != null && !imageId.equals(root.path("id").asText())) {
+            throw new IOException("Mapillary did not return the requested daily target.");
+        }
+        JsonNode data = imageId == null ? root.path("data") : objectMapper.createArrayNode().add(root);
 
         if (!data.isArray() || data.size() == 0) {
             return null;

@@ -38,6 +38,11 @@ final class SupabaseResultMapper {
         for (JsonNode node : roundsArrayNode) {
             int roundNumber = requireInt(node, "round_number");
             String locationId = requireText(node, "location_id");
+            if (node.path("guess_lat").isNull() && node.path("guess_lon").isNull()
+                    && node.path("distance_km").isNull() && requireInt(node, "score") == 0) {
+                rounds.add(RoundResult.missed(roundNumber, locationId));
+                continue;
+            }
             double guessLat = requireDouble(node, "guess_lat");
             double guessLon = requireDouble(node, "guess_lon");
             double distanceKm = requireDouble(node, "distance_km");

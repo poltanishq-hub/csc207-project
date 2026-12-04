@@ -77,7 +77,7 @@ public final class LeaderboardPresenter implements GetLeaderboardOutputBoundary 
             roundDetails.add(new RoundDetail(
                     rr.getRoundNumber(),
                     rr.getLocationId(),
-                    String.format(Locale.US, "%.1f km", rr.getDistanceKm()),
+                    rr.getGuess() == null ? "No guess" : String.format(Locale.US, "%.1f km", rr.getDistanceKm()),
                     rr.getScore()));
         }
 
