@@ -2,12 +2,12 @@ package ca.utoronto.csc207.geochallenge.frameworks_and_drivers.swing;
 
 import ca.utoronto.csc207.geochallenge.interface_adapters.navigation.AppNavigator;
 import ca.utoronto.csc207.geochallenge.interface_adapters.navigation.AppScreen;
-
 import com.example.swing.Game_Screen;
-import javax.swing.JOptionPane;
+
 import javax.swing.BorderFactory;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
@@ -20,32 +20,48 @@ public final class MainFrame extends JFrame implements AppNavigator {
     private final CardLayout cardLayout = new CardLayout();
     private final JPanel cards = new JPanel(cardLayout);
     private final Runnable homeRefresh;
+    private final Runnable leaderboardRefresh;
+    private final Runnable friendsRefresh;
     private JPanel gameCard;
 
     /**
-     * Temporary constructor retained until the composition root is wired in Step 7.
-     * The injected constructor below is the production UI entry point.
+     * Temporary constructor retained until full composition root wiring.
      */
     public MainFrame() {
-        this(setupPanel(), setupPanel(), setupPanel(), () -> { });
+        this(setupPanel(), setupPanel(), setupPanel(), setupPanel(), setupPanel(),
+                () -> { }, () -> { }, () -> { });
     }
 
     /** Creates a navigation-capable frame from the focused account-access panels. */
     public MainFrame(LoginView loginView, RegisterView registerView, HomeView homeView) {
-        this(loginView, registerView, homeView, homeView::refresh);
+        this(loginView, registerView, homeView, setupPanel(), setupPanel(),
+                homeView::refresh, () -> { }, () -> { });
     }
 
-    private MainFrame(JPanel loginView, JPanel registerView, JPanel homeView, Runnable homeRefresh) {
+    /** Creates a navigation-capable frame including leaderboard and friends panels. */
+    public MainFrame(LoginView loginView, RegisterView registerView, HomeView homeView,
+                     LeaderboardView leaderboardView, FriendsView friendsView) {
+        this(loginView, registerView, homeView, leaderboardView, friendsView,
+                homeView::refresh, leaderboardView::refresh, friendsView::refresh);
+    }
+
+    private MainFrame(JPanel loginView, JPanel registerView, JPanel homeView,
+                      JPanel leaderboardView, JPanel friendsView,
+                      Runnable homeRefresh, Runnable leaderboardRefresh, Runnable friendsRefresh) {
         super("GeoGuessr Daily Challenge");
         this.homeRefresh = homeRefresh;
+        this.leaderboardRefresh = leaderboardRefresh;
+        this.friendsRefresh = friendsRefresh;
 
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(800, 550);
+        setSize(900, 600);
         setLocationRelativeTo(null);
 
         cards.add(loginView, AppScreen.LOGIN.name());
         cards.add(registerView, AppScreen.REGISTER.name());
         cards.add(homeView, AppScreen.HOME.name());
+        cards.add(leaderboardView, AppScreen.LEADERBOARD.name());
+        cards.add(friendsView, AppScreen.FRIENDS.name());
         setContentPane(cards);
         show(AppScreen.LOGIN);
     }
@@ -66,7 +82,8 @@ public final class MainFrame extends JFrame implements AppNavigator {
                 });
                 cards.add(gameCard, AppScreen.GAME.name());
                 pack();
-            } catch (IllegalStateException exception) {
+            }
+            catch (IllegalStateException exception) {
                 JOptionPane.showMessageDialog(this,
                         "Could not open the challenge. Check your MAPILLARY_ACCESS_TOKEN.",
                         "Challenge unavailable", JOptionPane.ERROR_MESSAGE);
@@ -75,6 +92,12 @@ public final class MainFrame extends JFrame implements AppNavigator {
         }
         if (screen == AppScreen.HOME) {
             homeRefresh.run();
+        }
+        else if (screen == AppScreen.LEADERBOARD) {
+            leaderboardRefresh.run();
+        }
+        else if (screen == AppScreen.FRIENDS) {
+            friendsRefresh.run();
         }
         cardLayout.show(cards, screen.name());
     }
@@ -86,7 +109,7 @@ public final class MainFrame extends JFrame implements AppNavigator {
         JLabel heading = new JLabel("GeoGuessr Daily Challenge", SwingConstants.CENTER);
         heading.setFont(heading.getFont().deriveFont(Font.BOLD, 26.0f));
         JLabel status = new JLabel(
-                "Authentication screens are ready to be wired by the application composition root.",
+                "Screens are ready to be wired by the application composition root.",
                 SwingConstants.CENTER);
 
         panel.add(heading, BorderLayout.CENTER);
