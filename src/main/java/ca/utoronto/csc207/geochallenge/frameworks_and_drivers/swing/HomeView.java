@@ -2,6 +2,8 @@ package ca.utoronto.csc207.geochallenge.frameworks_and_drivers.swing;
 
 import ca.utoronto.csc207.geochallenge.entities.PlayerProfile;
 import ca.utoronto.csc207.geochallenge.interface_adapters.controllers.AuthController;
+import ca.utoronto.csc207.geochallenge.interface_adapters.navigation.AppNavigator;
+import ca.utoronto.csc207.geochallenge.interface_adapters.navigation.AppScreen;
 import ca.utoronto.csc207.geochallenge.use_cases.auth.UserSession;
 
 import javax.swing.BorderFactory;
@@ -24,6 +26,7 @@ public final class HomeView extends JPanel {
     private final AuthController controller;
     private final UserSession userSession;
     private final Clock clock;
+    private final AppNavigator navigator;
     private final JLabel welcomeLabel = new JLabel();
     private final JLabel dateLabel = new JLabel();
     private final JLabel completionLabel = new JLabel("Today's challenge status is not available yet.");
@@ -34,10 +37,15 @@ public final class HomeView extends JPanel {
     private final JButton logoutButton = new JButton("Log out");
 
     public HomeView(AuthController controller, UserSession userSession, Clock clock) {
+        this(controller, userSession, clock, null);
+    }
+
+    public HomeView(AuthController controller, UserSession userSession, Clock clock, AppNavigator navigator) {
         super(new BorderLayout(12, 12));
         this.controller = Objects.requireNonNull(controller, "Controller is required.");
         this.userSession = Objects.requireNonNull(userSession, "User session is required.");
         this.clock = Objects.requireNonNull(clock, "Clock is required.");
+        this.navigator = navigator;
 
         buildLayout();
         bindActions();
@@ -63,8 +71,22 @@ public final class HomeView extends JPanel {
 
     private void bindActions() {
         playButton.addActionListener(event -> showPendingMessage("Challenge play"));
-        leaderboardButton.addActionListener(event -> showPendingMessage("Leaderboards"));
-        friendsButton.addActionListener(event -> showPendingMessage("Friends"));
+        leaderboardButton.addActionListener(event -> {
+            if (navigator != null) {
+                navigator.show(AppScreen.LEADERBOARD);
+            }
+            else {
+                showPendingMessage("Leaderboards");
+            }
+        });
+        friendsButton.addActionListener(event -> {
+            if (navigator != null) {
+                navigator.show(AppScreen.FRIENDS);
+            }
+            else {
+                showPendingMessage("Friends");
+            }
+        });
         logoutButton.addActionListener(event -> submitLogout());
     }
 
@@ -75,6 +97,7 @@ public final class HomeView extends JPanel {
                 .orElse("Welcome!"));
         LocalDate challengeDate = LocalDate.now(clock.withZone(CHALLENGE_ZONE));
         dateLabel.setText("Today's challenge: " + challengeDate);
+        statusLabel.setText(" ");
     }
 
     private void showPendingMessage(String feature) {

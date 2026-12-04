@@ -151,7 +151,8 @@ create policy geochallenge_friendships_delete
 -- 1) total_score DESC
 -- 2) completed_at ASC
 -- 3) username ASC
-create or replace view public.geochallenge_leaderboard_view as
+create or replace view public.geochallenge_leaderboard_view
+with (security_invoker = true) as
 select
     dr.id as daily_result_id,
     dr.user_id,
@@ -159,7 +160,21 @@ select
     p.display_name,
     dr.challenge_date,
     dr.total_score,
-    dr.completed_at
+    dr.completed_at,
+    (
+        select coalesce(json_agg(
+            json_build_object(
+                'round_number', rr.round_number,
+                'location_id', rr.location_id,
+                'guess_lat', rr.guess_lat,
+                'guess_lon', rr.guess_lon,
+                'distance_km', rr.distance_km,
+                'score', rr.score
+            ) order by rr.round_number asc
+        ), '[]'::json)
+        from public.geochallenge_round_results rr
+        where rr.daily_result_id = dr.id
+    ) as round_results
 from public.geochallenge_daily_results dr
 join public.geochallenge_profiles p on dr.user_id = p.user_id;
 

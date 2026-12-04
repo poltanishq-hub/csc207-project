@@ -4,5 +4,7 @@ package ca.utoronto.csc207.geochallenge.interface_adapters.navigation;
 public enum AppScreen {
     LOGIN,
     REGISTER,
-    HOME
+    HOME,
+    LEADERBOARD,
+    FRIENDS
 }

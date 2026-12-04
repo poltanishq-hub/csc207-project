@@ -17,6 +17,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -98,6 +99,10 @@ class InMemoryRepositoriesTest {
         // Rank 1: Bob (25000)
         assertEquals("bob", leaderboard.get(0).getUsername());
         assertEquals(1, leaderboard.get(0).getRank());
+        assertNotNull(leaderboard.get(0).getDailyResult());
+        assertEquals(5, leaderboard.get(0).getRoundResults().size());
+        assertEquals(5000, leaderboard.get(0).getRoundResults().get(0).getScore());
+
         // Rank 2: Charlie (20000, earlier time)
         assertEquals("charlie", leaderboard.get(1).getUsername());
         assertEquals(2, leaderboard.get(1).getRank());
@@ -134,6 +139,7 @@ class InMemoryRepositoriesTest {
 
         assertEquals(2, friendsBoard.size());
         assertEquals("friend", friendsBoard.get(0).getUsername());
+        assertEquals(4500, friendsBoard.get(0).getRoundResults().get(0).getScore());
         assertEquals("me", friendsBoard.get(1).getUsername());
     }
 }

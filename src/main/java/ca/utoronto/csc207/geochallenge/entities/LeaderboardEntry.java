@@ -1,13 +1,16 @@
 package ca.utoronto.csc207.geochallenge.entities;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
 /**
  * A single player's ranked standing on a daily leaderboard.
  *
- * <p>Immutable view model/domain entity used for displaying global and friend rankings.</p>
+ * <p>Immutable view model/domain entity used for displaying global and friend rankings.
+ * Contains both high-level summary info and detailed access to the full DailyResult
+ * and its 5 RoundResults.</p>
  */
 public final class LeaderboardEntry {
     private final int rank;
@@ -16,9 +19,10 @@ public final class LeaderboardEntry {
     private final String displayName;
     private final int totalScore;
     private final Instant completedAt;
+    private final DailyResult dailyResult;
 
     public LeaderboardEntry(int rank, UUID userId, String username, String displayName,
-                            int totalScore, Instant completedAt) {
+                            int totalScore, Instant completedAt, DailyResult dailyResult) {
         if (rank < 1) {
             throw new IllegalArgumentException("Rank must be positive.");
         }
@@ -31,6 +35,26 @@ public final class LeaderboardEntry {
         }
         this.totalScore = totalScore;
         this.completedAt = Objects.requireNonNull(completedAt, "Completion timestamp is required.");
+        this.dailyResult = Objects.requireNonNull(dailyResult, "Daily result is required.");
+
+        if (!dailyResult.getUserId().equals(userId)) {
+            throw new IllegalArgumentException("User ID must match daily result user ID.");
+        }
+        if (dailyResult.getTotalScore() != totalScore) {
+            throw new IllegalArgumentException("Total score must match daily result total score.");
+        }
+    }
+
+    public LeaderboardEntry(int rank, String username, String displayName, DailyResult dailyResult) {
+        this(
+                rank,
+                Objects.requireNonNull(dailyResult, "Daily result is required.").getUserId(),
+                username,
+                displayName,
+                dailyResult.getTotalScore(),
+                dailyResult.getCompletedAt(),
+                dailyResult
+        );
     }
 
     private static String requireNonBlank(String value, String message) {
@@ -64,6 +88,14 @@ public final class LeaderboardEntry {
         return completedAt;
     }
 
+    public DailyResult getDailyResult() {
+        return dailyResult;
+    }
+
+    public List<RoundResult> getRoundResults() {
+        return dailyResult.getRoundResults();
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -74,11 +106,12 @@ public final class LeaderboardEntry {
                 userId.equals(that.userId) &&
                 username.equals(that.username) &&
                 displayName.equals(that.displayName) &&
-                completedAt.equals(that.completedAt);
+                completedAt.equals(that.completedAt) &&
+                dailyResult.equals(that.dailyResult);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(rank, userId, username, displayName, totalScore, completedAt);
+        return Objects.hash(rank, userId, username, displayName, totalScore, completedAt, dailyResult);
     }
 }
