@@ -7,6 +7,9 @@ import ca.utoronto.csc207.geochallenge.interface_adapters.view_models.Leaderboar
 import ca.utoronto.csc207.geochallenge.use_cases.leaderboard.GetLeaderboardInputData;
 import ca.utoronto.csc207.geochallenge.use_cases.leaderboard.GetLeaderboardOutputData;
 import ca.utoronto.csc207.geochallenge.use_cases.leaderboard.LeaderboardScope;
+import ca.utoronto.csc207.geochallenge.frameworks_and_drivers.views.FinalResultView;
+import ca.utoronto.csc207.geochallenge.interface_adapters.view_models.ResultViewModel;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -20,6 +23,8 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -28,6 +33,25 @@ import static org.junit.jupiter.api.Assertions.*;
 class LeaderboardRetryTest {
     private LeaderboardView view;
     private final List<GetLeaderboardInputData> requests = new ArrayList<>();
+
+    @Test
+    void comparingAfterTorontoMidnightLoadsTheScoredDayAndHomeStillOpensToday() throws Exception {
+        LocalDate challengeDate = LocalDate.of(2026, 12, 4);
+        Clock afterMidnight = Clock.fixed(Instant.parse("2026-12-05T05:01:00Z"), ZoneOffset.UTC);
+        BlockingQueue<LocalDate> requested = new LinkedBlockingQueue<>();
+        LeaderboardController controller = new LeaderboardController(input -> requested.add(input.getChallengeDate()));
+        SwingUtilities.invokeAndWait(() -> {
+            view = new LeaderboardView(controller, new LeaderboardViewModel(),
+                    new InMemoryUserSession(), screen -> {}, afterMidnight);
+            FinalResultView summary = new FinalResultView(new ResultViewModel(), challengeDate,
+                    view::refresh, () -> {});
+            findButton(summary, "Leaderboard").doClick(0);
+        });
+        assertEquals(challengeDate, requested.poll(5, TimeUnit.SECONDS));
+        SwingUtilities.invokeAndWait(view::refresh);
+        assertEquals(LocalDate.of(2026, 12, 5), requested.poll(5, TimeUnit.SECONDS));
+        assertTrue(requested.isEmpty());
+    }
 
     @ParameterizedTest
     @ValueSource(strings = {"Friends", "<"})
