@@ -118,7 +118,8 @@ public final class HomeView extends JPanel {
     public void refresh() {
         if (statusWorker != null) statusWorker.cancel(true);
         Optional<PlayerProfile> profile = userSession.currentUser();
-        welcomeLabel.setText(profile.map(value -> "Welcome, " + value.getDisplayName() + "!")
+        welcomeLabel.setText(profile.map(value -> "Welcome, " + value.getDisplayName()
+                        + "! (@" + value.getUsername() + ")")
                 .orElse("Welcome!"));
         LocalDate challengeDate = today();
         displayedDate = challengeDate;
