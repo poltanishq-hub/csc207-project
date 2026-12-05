@@ -6,6 +6,8 @@ import ca.utoronto.csc207.geochallenge.entities.RoundResult;
 import ca.utoronto.csc207.geochallenge.frameworks_and_drivers.api.HttpResponseData;
 import ca.utoronto.csc207.geochallenge.frameworks_and_drivers.api.HttpTransport;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.net.http.HttpRequest;
@@ -20,6 +22,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -54,6 +57,23 @@ class SupabaseResultRepositoryTest {
         assertEquals(5, result.getRoundResults().get(4).getRoundNumber());
         assertEquals("Bearer token-abc",
                 transport.requests.get(0).headers().firstValue("Authorization").orElseThrow());
+    }
+
+    @Test
+    void readsAMissedRoundWithoutInventingCoordinatesOrDistance() {
+        String missed = "{\"round_number\":5,\"location_id\":\"loc_5\",\"guess_lat\":null,"
+                + "\"guess_lon\":null,\"distance_km\":null,\"score\":0}";
+        String body = "[{\"id\":\"" + RESULT_ID + "\",\"user_id\":\"" + USER_ID + "\","
+                + "\"challenge_date\":\"" + DATE + "\",\"completed_at\":\"2026-11-29T18:00:00Z\","
+                + "\"total_score\":16000,\"geochallenge_round_results\":["
+                + String.join(",", missed, roundJson(2), roundJson(4), roundJson(1), roundJson(3)) + "]}]";
+        FakeTransport transport = new FakeTransport(new HttpResponseData(200, body));
+        DailyResult loaded = repository(transport, "fixture").resultFor(USER_ID, DATE).orElseThrow();
+        RoundResult timeout = loaded.getRoundResults().get(4);
+        assertEquals(5, timeout.getRoundNumber());
+        assertNull(timeout.getGuess());
+        assertEquals(0, timeout.getScore());
+        assertEquals(16000, loaded.getTotalScore());
     }
 
     @Test
@@ -104,6 +124,21 @@ class SupabaseResultRepositoryTest {
 
         assertThrows(DataAccessException.class, () -> repository.resultFor(USER_ID, DATE));
         assertTrue(transport.requests.isEmpty());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{}", "not-json", "[{}]"})
+    void invalidResponseIsReportedAsAnErrorInsteadOfAnUnplayedDay(String body) {
+        FakeTransport transport = new FakeTransport(new HttpResponseData(200, body));
+        assertThrows(DataAccessException.class, () -> repository(transport, "fixture").resultFor(USER_ID, DATE));
+    }
+
+    @Test
+    void permissionFailureIsReportedOnBothReadAndSave() {
+        FakeTransport transport = new FakeTransport(new HttpResponseData(403, "{}"), new HttpResponseData(403, "{}"));
+        SupabaseResultRepository repository = repository(transport, "fixture");
+        assertThrows(DataAccessException.class, () -> repository.resultFor(USER_ID, DATE));
+        assertThrows(DataAccessException.class, () -> repository.saveCompletedResult(sampleDailyResult()));
     }
 
     private static DailyResult sampleDailyResult() {
