@@ -64,6 +64,8 @@ public final class RegisterView extends JPanel {
     addRow(form, constraints, 3, "Password", passwordField);
 
     errorMessage.setEditable(false);
+    errorMessage.setFocusable(false);
+    errorMessage.setBorder(BorderFactory.createEmptyBorder());
     errorMessage.setOpaque(false);
     errorMessage.setLineWrap(true);
     errorMessage.setWrapStyleWord(true);
@@ -141,6 +143,8 @@ public final class RegisterView extends JPanel {
       SwingUtilities.invokeLater(this::refreshFromViewModel);
       return;
     }
-    errorMessage.setText(viewModel.getErrorMessage());
+    final String message = viewModel.getErrorMessage();
+    errorMessage.setText(message);
+    errorMessage.setVisible(!message.isBlank());
   }
 }

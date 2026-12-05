@@ -147,6 +147,8 @@ class AuthFlowIntegrationTest {
         onEdt(
             () ->
                 new RegisterView(fixture.controller, fixture.navigator, fixture.registerViewModel));
+    final JTextArea feedback = onEdt(() -> components(form, JTextArea.class).get(0));
+    assertFalse(onEdt(feedback::isVisible));
     click(form, "Back to log in");
     assertEquals(AppScreen.LOGIN, fixture.navigator.lastScreen);
     click(form, "Create account");
@@ -154,10 +156,10 @@ class AuthFlowIntegrationTest {
         "registration feedback",
         () ->
             button(form, "Create account").isEnabled()
-                && components(form, JTextArea.class)
-                    .get(0)
-                    .getText()
-                    .contains("Enter an email address"));
+                && feedback.isVisible()
+                && feedback.getText().contains("Enter an email address"));
+    assertFalse(onEdt(feedback::isFocusable));
+    assertFalse(onEdt(feedback::isEditable));
     assertFalse(fixture.session.currentUser().isPresent());
 
     onEdt(
@@ -177,7 +179,7 @@ class AuthFlowIntegrationTest {
     assertEquals("traveler@example.com", gateway.registrationRequest.getEmail());
     assertEquals("Traveler", gateway.registrationRequest.getDisplayName());
     assertEquals("traveler_1", fixture.session.currentUser().orElseThrow().getUsername());
-    assertEquals("", onEdt(() -> components(form, JTextArea.class).get(0).getText()));
+    assertFalse(onEdt(feedback::isVisible));
   }
 
   @Test
