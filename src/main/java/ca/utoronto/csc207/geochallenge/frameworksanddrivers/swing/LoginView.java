@@ -89,6 +89,7 @@ public final class LoginView extends JPanel {
 
   private void bindActions() {
     loginButton.addActionListener(event -> submitLogin());
+    passwordField.addActionListener(event -> loginButton.doClick(0));
     registerButton.addActionListener(event -> navigator.show(AppScreen.REGISTER));
   }
 
