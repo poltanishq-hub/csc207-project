@@ -10,10 +10,18 @@ import java.util.Optional;
  * may manage any provider session separately.
  */
 public interface UserSession {
-  /** Returns the current player, or empty when no one is authenticated. */
+  /**
+   * Returns the current player, or empty when no one is authenticated.
+   *
+   * @return the signed-in player's profile, or empty after logout
+   */
   Optional<PlayerProfile> currentUser();
 
-  /** Starts a local session after successful registration or login. */
+  /**
+   * Starts a local session after successful registration or login.
+   *
+   * @param playerProfile public profile of the authenticated player
+   */
   void start(PlayerProfile playerProfile);
 
   /** Clears the local authenticated-player state. */

@@ -29,18 +29,30 @@ public final class InMemoryLeaderboardRepository implements LeaderboardRepositor
   private final List<DailyResult> results = Collections.synchronizedList(new ArrayList<>());
   private final FriendshipRepository friendshipRepository;
 
-  /** Creates an in-memory leaderboard with access to the players' friendships. */
+  /**
+   * Creates an in-memory leaderboard with access to the players' friendships.
+   *
+   * @param friendshipRepository source of the player's accepted friendships
+   */
   public InMemoryLeaderboardRepository(FriendshipRepository friendshipRepository) {
     this.friendshipRepository = friendshipRepository;
   }
 
-  /** Registers the public name shown for a ranked player. */
+  /**
+   * Registers the public name shown for a ranked player.
+   *
+   * @param profile public profile to register for subsequent lookups
+   */
   public void registerProfile(PlayerProfile profile) {
     Objects.requireNonNull(profile, "Profile is required.");
     profiles.put(profile.getUserId(), profile);
   }
 
-  /** Adds a daily result to the in-memory leaderboard. */
+  /**
+   * Adds a daily result to the in-memory leaderboard.
+   *
+   * @param result completed daily challenge to include in the rankings
+   */
   public void addResult(DailyResult result) {
     Objects.requireNonNull(result, "Result is required.");
     results.add(result);

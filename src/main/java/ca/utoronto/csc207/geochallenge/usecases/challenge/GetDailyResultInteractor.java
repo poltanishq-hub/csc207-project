@@ -13,7 +13,12 @@ public class GetDailyResultInteractor {
   private final ResultRepository resultRepository;
   private final GetDailyResultOutputBoundary outputBoundary;
 
-  /** Connects daily result lookups to the repository and presenter. */
+  /**
+   * Connects daily result lookups to the repository and presenter.
+   *
+   * @param resultRepository repository for saved daily challenge results
+   * @param outputBoundary presenter that receives the result or a user-facing failure
+   */
   public GetDailyResultInteractor(
       ResultRepository resultRepository, GetDailyResultOutputBoundary outputBoundary) {
     this.resultRepository = resultRepository;

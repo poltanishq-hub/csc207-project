@@ -19,7 +19,13 @@ public final class AuthPresenter {
   private final RegisterViewModel registerViewModel;
   private final AppNavigator navigator;
 
-  /** Connects authentication outcomes to their form models and screen navigation. */
+  /**
+   * Connects authentication outcomes to their form models and screen navigation.
+   *
+   * @param loginViewModel destination for sign-in feedback
+   * @param registerViewModel destination for sign-up feedback
+   * @param navigator handles navigation between application screens
+   */
   public AuthPresenter(
       LoginViewModel loginViewModel, RegisterViewModel registerViewModel, AppNavigator navigator) {
     this.loginViewModel = Objects.requireNonNull(loginViewModel, "Login view model is required.");
@@ -28,7 +34,11 @@ public final class AuthPresenter {
     this.navigator = Objects.requireNonNull(navigator, "Navigator is required.");
   }
 
-  /** Returns the presenter boundary for sign-up outcomes and field validation. */
+  /**
+   * Returns the presenter boundary for sign-up outcomes and field validation.
+   *
+   * @return output boundary for registration feedback and navigation
+   */
   public RegisterOutputBoundary registerOutputBoundary() {
     return new RegisterOutputBoundary() {
       @Override
@@ -51,7 +61,11 @@ public final class AuthPresenter {
     };
   }
 
-  /** Returns the presenter boundary for sign-in outcomes. */
+  /**
+   * Returns the presenter boundary for sign-in outcomes.
+   *
+   * @return output boundary for login feedback and navigation
+   */
   public LoginOutputBoundary loginOutputBoundary() {
     return new LoginOutputBoundary() {
       @Override
@@ -66,7 +80,11 @@ public final class AuthPresenter {
     };
   }
 
-  /** Returns the presenter boundary for sign-out outcomes. */
+  /**
+   * Returns the presenter boundary for sign-out outcomes.
+   *
+   * @return output boundary for sign-out feedback and navigation
+   */
   public LogoutOutputBoundary logoutOutputBoundary() {
     return new LogoutOutputBoundary() {
       @Override

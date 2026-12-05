@@ -33,12 +33,23 @@ public final class SupabaseAuthGateway implements AuthGateway {
   private final ObjectMapper objectMapper;
   private final SupabaseSessionStore sessionStore;
 
-  /** Creates a Supabase authentication gateway using the configured transport. */
+  /**
+   * Creates a Supabase authentication gateway using the configured transport.
+   *
+   * @param configuration Supabase project endpoint and publishable key
+   * @param httpTransport transport used to send requests to the provider
+   */
   public SupabaseAuthGateway(SupabaseConfiguration configuration, HttpTransport httpTransport) {
     this(configuration, httpTransport, new ObjectMapper(), new SupabaseSessionStore());
   }
 
-  /** Creates a gateway that shares its authenticated token with the supplied session store. */
+  /**
+   * Creates a gateway that shares its authenticated token with the supplied session store.
+   *
+   * @param configuration Supabase project endpoint and publishable key
+   * @param httpTransport transport used to send requests to the provider
+   * @param sessionStore in-memory token store shared with authenticated requests
+   */
   public SupabaseAuthGateway(
       SupabaseConfiguration configuration,
       HttpTransport httpTransport,

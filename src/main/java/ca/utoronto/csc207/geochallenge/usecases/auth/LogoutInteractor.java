@@ -8,7 +8,13 @@ public final class LogoutInteractor implements LogoutInputBoundary {
   private final UserSession userSession;
   private final LogoutOutputBoundary presenter;
 
-  /** Connects sign-out to the authentication provider, local session, and presenter. */
+  /**
+   * Connects sign-out to the authentication provider, local session, and presenter.
+   *
+   * @param authGateway provider used to authenticate the player
+   * @param userSession local session that holds the signed-in player's profile
+   * @param presenter receives the authentication outcome and prepares user feedback
+   */
   public LogoutInteractor(
       AuthGateway authGateway, UserSession userSession, LogoutOutputBoundary presenter) {
     this.authGateway = Objects.requireNonNull(authGateway, "Auth gateway is required.");

@@ -7,7 +7,13 @@ public final class RegisterInteractor
     extends AuthenticationInteractor<RegisterInputData, RegistrationRequest, RegisterOutputBoundary>
     implements RegisterInputBoundary {
 
-  /** Connects sign-up to the authentication provider, local session, and presenter. */
+  /**
+   * Connects sign-up to the authentication provider, local session, and presenter.
+   *
+   * @param authGateway provider used to authenticate the player
+   * @param userSession local session that holds the signed-in player's profile
+   * @param presenter receives the authentication outcome and prepares user feedback
+   */
   public RegisterInteractor(
       AuthGateway authGateway, UserSession userSession, RegisterOutputBoundary presenter) {
     super(authGateway, userSession, presenter);

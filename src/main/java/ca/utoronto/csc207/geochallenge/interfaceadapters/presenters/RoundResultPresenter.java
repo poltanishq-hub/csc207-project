@@ -9,12 +9,20 @@ import ca.utoronto.csc207.geochallenge.usecases.challenge.ChallengeTarget;
 public final class RoundResultPresenter {
   private final RoundViewModel model;
 
-  /** Connects round outcomes to the reveal model observed by the view. */
+  /**
+   * Connects round outcomes to the reveal model observed by the view.
+   *
+   * @param model model observed by the round reveal view
+   */
   public RoundResultPresenter(RoundViewModel model) {
     this.model = model;
   }
 
-  /** Formats the completed round and publishes one reveal notification. */
+  /**
+   * Formats the completed round and publishes one reveal notification.
+   *
+   * @param result round outcome containing the guess, distance and awarded points
+   */
   public void present(RoundResult result) {
     GeoPoint guess = result.getGuess();
     int round = result.getRoundNumber();

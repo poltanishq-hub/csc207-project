@@ -5,7 +5,12 @@ public final class GeoPoint {
   private final double latitude;
   private final double longitude;
 
-  /** Creates a geographic point from latitude and longitude in degrees. */
+  /**
+   * Creates a geographic point from latitude and longitude in degrees.
+   *
+   * @param latitude latitude in degrees, from -90 to 90
+   * @param longitude longitude in degrees, from -180 to 180
+   */
   public GeoPoint(double latitude, double longitude) {
     if (!Double.isFinite(latitude) || latitude < -90.0 || latitude > 90.0) {
       throw new IllegalArgumentException("Latitude must be finite and between -90 and 90.");
@@ -17,15 +22,30 @@ public final class GeoPoint {
     this.longitude = longitude;
   }
 
+  /**
+   * Returns the latitude.
+   *
+   * @return latitude in degrees
+   */
   public double getLatitude() {
     return latitude;
   }
 
+  /**
+   * Returns the longitude.
+   *
+   * @return longitude in degrees
+   */
   public double getLongitude() {
     return longitude;
   }
 
-  /** Great-circle distance in kilometres using the Haversine formula. */
+  /**
+   * Great-circle distance in kilometres using the Haversine formula.
+   *
+   * @param other endpoint of the great-circle distance calculation
+   * @return great-circle distance to the other point in kilometres
+   */
   public double distanceTo(GeoPoint other) {
     double halfLat = Math.toRadians(other.latitude - latitude) / 2;
     double halfLon = Math.toRadians(other.longitude - longitude) / 2;

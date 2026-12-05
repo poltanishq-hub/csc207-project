@@ -37,40 +37,109 @@ public final class ChallengeGameView extends JPanel {
   /** Creates the guess map when a game needs one. */
   @FunctionalInterface
   public interface MapFactory {
-    /** Opens a map that calls the listener when the player's selection changes. */
+    /**
+     * Opens a map that calls the listener when the player's selection changes.
+     *
+     * @param selectionChanged callback invoked when the player selects a map location
+     * @return a map that can receive guesses and reveal the target
+     * @throws IOException if the map cannot be opened
+     */
     GuessMap open(Runnable selectionChanged) throws IOException;
   }
 
+  /** Tracks guesses and saves the current player's daily result. */
   private final DailyGameSession session;
+
+  /** Creates the image source when a playable round needs it. */
   private final Supplier<RoundPhotoSource> photoFactory;
+
+  /** Supplies each round's photo and its capture location. */
   private RoundPhotoSource photos;
+
+  /** Opens the interactive map and connects its selection callback. */
   private final MapFactory maps;
+
+  /** Returns the player to the home screen when the game closes. */
   private final Runnable home;
+
+  /** Creates the summary panel for a completed challenge. */
   private final Function<DailyResult, JPanel> resultScreen;
+
+  /** Publishes the completed round to the reveal model. */
   private final RoundResultPresenter roundPresenter;
+
+  /** Displays the completed round beside the map. */
   private final RoundResultView roundReveal;
+
+  /** Identifies the round currently being played. */
   private final JLabel heading = new JLabel();
+
+  /** Displays instructions, operation status, and recoverable failures. */
   private final JLabel message = new JLabel();
+
+  /** Displays the current round's image. */
   private final PhotoPanel photo = new PhotoPanel();
+
+  /** Chooses the visible panel in the card container. */
   private final CardLayout cardLayout = new CardLayout();
+
+  /** Contains the panels managed by the card layout. */
   private final JPanel cards = new JPanel(cardLayout);
+
+  /** Embeds the current guess map once it has been opened. */
   private EmbeddedMapPanel mapPanel;
+
+  /** Tracks whether the map card is selected. */
   private boolean showingMap;
+
+  /** Switches between the photo and map cards. */
   private final JButton openMap = new JButton("Show map");
+
+  /** Reloads the map after a loading failure. */
   private final JButton retryMap = new JButton("Retry map");
+
+  /** Runs the current primary action for the game. */
   private final JButton action = new JButton();
+
+  /** Returns home from the current challenge. */
   private final JButton leave = new JButton("Return home");
+
+  /** Displays and updates the remaining round time. */
   private final SwingCountdownTimer timer = new SwingCountdownTimer(120);
+
+  /** Coordinates timer expiry with map availability and round completion. */
   private final RoundCountdown countdown = new RoundCountdown(timer, this::finishRound);
+
+  /** Latest loading state reported by the embedded map. */
   private EmbeddedMapPanel.Status mapStatus = EmbeddedMapPanel.Status.READY;
+
+  /** Receives player guesses and displays the target after each round. */
   private GuessMap map;
+
+  /** Background operation currently associated with the game screen. */
   private SwingWorker<?, ?> worker;
+
+  /** Marks a game that has been left and should ignore late callbacks. */
   private boolean closed;
+
+  /** One-based number of the current round. */
   private int round = 1;
+
+  /** Capture coordinates of the image being scored. */
   private GeoPoint actual;
+
+  /** Action currently assigned to the primary game button. */
   private Runnable primary;
 
-  /** Builds the game screen with an existing photo source. */
+  /**
+   * Builds the game screen with an existing photo source.
+   *
+   * @param session player's ordered guesses and persistence for this daily challenge
+   * @param photos source of round images and their capture coordinates
+   * @param maps factory that opens a guess map and registers its selection callback
+   * @param home action that returns the player to the home screen
+   * @param resultScreen builds the summary panel for a completed result
+   */
   public ChallengeGameView(
       DailyGameSession session,
       RoundPhotoSource photos,
@@ -80,7 +149,15 @@ public final class ChallengeGameView extends JPanel {
     this(session, () -> photos, maps, home, resultScreen);
   }
 
-  /** Builds the game screen with a photo source initialized when play begins. */
+  /**
+   * Builds the game screen with a photo source initialized when play begins.
+   *
+   * @param session player's ordered guesses and persistence for this daily challenge
+   * @param photoFactory factory invoked when a playable round needs a photo source
+   * @param maps factory that opens a guess map and registers its selection callback
+   * @param home action that returns the player to the home screen
+   * @param resultScreen builds the summary panel for a completed result
+   */
   public ChallengeGameView(
       DailyGameSession session,
       Supplier<RoundPhotoSource> photoFactory,

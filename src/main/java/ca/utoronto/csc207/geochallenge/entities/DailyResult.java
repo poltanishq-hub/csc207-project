@@ -22,7 +22,16 @@ public final class DailyResult {
   private final int totalScore;
   private final Instant completedAt;
 
-  /** Creates a completed result after checking its five rounds and total score. */
+  /**
+   * Creates a completed result after checking its five rounds and total score.
+   *
+   * @param id saved result ID, or {@code null} to generate a new UUID
+   * @param userId ID of the player whose data is being accessed
+   * @param challengeDate date that identifies the daily challenge
+   * @param roundResults five round outcomes in play order
+   * @param totalScore sum of the points awarded across the five rounds
+   * @param completedAt instant when the player finished the challenge
+   */
   public DailyResult(
       UUID id,
       UUID userId,
@@ -67,26 +76,56 @@ public final class DailyResult {
     this.roundResults = Collections.unmodifiableList(new ArrayList<>(roundResults));
   }
 
+  /**
+   * Returns the id.
+   *
+   * @return identifier of this saved result
+   */
   public UUID getId() {
     return id;
   }
 
+  /**
+   * Returns the user ID.
+   *
+   * @return player's stable account ID
+   */
   public UUID getUserId() {
     return userId;
   }
 
+  /**
+   * Returns the challenge date.
+   *
+   * @return calendar date of the daily challenge
+   */
   public LocalDate getChallengeDate() {
     return challengeDate;
   }
 
+  /**
+   * Returns the round results.
+   *
+   * @return round outcomes in play order
+   */
   public List<RoundResult> getRoundResults() {
     return roundResults;
   }
 
+  /**
+   * Returns the total score.
+   *
+   * @return total points across the five rounds
+   */
   public int getTotalScore() {
     return totalScore;
   }
 
+  /**
+   * Returns the completed at.
+   *
+   * @return instant the player completed the challenge
+   */
   public Instant getCompletedAt() {
     return completedAt;
   }

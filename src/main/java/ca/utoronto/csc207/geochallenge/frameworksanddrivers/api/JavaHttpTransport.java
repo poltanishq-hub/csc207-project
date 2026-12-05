@@ -10,7 +10,11 @@ import java.util.Objects;
 public final class JavaHttpTransport implements HttpTransport {
   private final HttpClient httpClient;
 
-  /** Uses the supplied HTTP client to send requests. */
+  /**
+   * Uses the supplied HTTP client to send requests.
+   *
+   * @param httpClient Java HTTP client used to send requests
+   */
   public JavaHttpTransport(HttpClient httpClient) {
     this.httpClient = Objects.requireNonNull(httpClient, "HTTP client is required.");
   }

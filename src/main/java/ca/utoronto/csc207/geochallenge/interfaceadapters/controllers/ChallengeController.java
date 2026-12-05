@@ -13,7 +13,11 @@ import java.util.UUID;
 public class ChallengeController {
   private final GetDailyResultInteractor getDailyResultInteractor;
 
-  /** Connects result lookups to the daily result interactor. */
+  /**
+   * Connects result lookups to the daily result interactor.
+   *
+   * @param getDailyResultInteractor use case that looks up a saved daily result
+   */
   public ChallengeController(GetDailyResultInteractor getDailyResultInteractor) {
     this.getDailyResultInteractor = getDailyResultInteractor;
   }

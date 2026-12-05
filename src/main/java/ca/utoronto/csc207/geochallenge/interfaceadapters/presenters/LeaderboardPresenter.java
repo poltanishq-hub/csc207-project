@@ -25,7 +25,11 @@ public final class LeaderboardPresenter implements GetLeaderboardOutputBoundary 
 
   private final LeaderboardViewModel viewModel;
 
-  /** Connects ranked results to the leaderboard screen model. */
+  /**
+   * Connects ranked results to the leaderboard screen model.
+   *
+   * @param viewModel supplies the presentation state for this screen
+   */
   public LeaderboardPresenter(LeaderboardViewModel viewModel) {
     this.viewModel = Objects.requireNonNull(viewModel, "View model is required.");
   }

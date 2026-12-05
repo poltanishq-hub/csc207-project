@@ -12,13 +12,24 @@ public class BoundedZoomWheelListener extends ZoomMouseWheelListenerCenter {
   private final int maximumZoomLevel;
   private final int minimumZoomLevel;
 
-  /** Creates a wheel listener with the given maximum zoom level. */
+  /**
+   * Creates a wheel listener with the given maximum zoom level.
+   *
+   * @param mapViewer map whose wheel zoom is constrained
+   * @param maximumZoomLevel largest permitted map zoom level
+   */
   public BoundedZoomWheelListener(JXMapViewer mapViewer, int maximumZoomLevel) {
 
     this(mapViewer, mapViewer.getTileFactory().getInfo().getMinimumZoomLevel(), maximumZoomLevel);
   }
 
-  /** Creates a wheel listener with explicit zoom bounds. */
+  /**
+   * Creates a wheel listener with explicit zoom bounds.
+   *
+   * @param mapViewer map whose wheel zoom is constrained
+   * @param minimumZoomLevel smallest permitted map zoom level
+   * @param maximumZoomLevel largest permitted map zoom level
+   */
   public BoundedZoomWheelListener(
       JXMapViewer mapViewer, int minimumZoomLevel, int maximumZoomLevel) {
 

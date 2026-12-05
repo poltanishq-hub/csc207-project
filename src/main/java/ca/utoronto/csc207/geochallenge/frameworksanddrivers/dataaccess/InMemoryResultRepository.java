@@ -15,6 +15,10 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>Enforces the same invariants as the database: unique (userId, challengeDate).
  */
 public final class InMemoryResultRepository implements ResultRepository {
+
+  /** Creates an empty store for completed daily results. */
+  public InMemoryResultRepository() {}
+
   private static final class ResultKey {
     private final UUID userId;
     private final LocalDate date;

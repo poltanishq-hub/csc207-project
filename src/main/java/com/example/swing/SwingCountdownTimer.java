@@ -15,7 +15,11 @@ public class SwingCountdownTimer {
 
   private Runnable timeUpAction;
 
-  /** Creates a countdown with the supplied number of seconds. */
+  /**
+   * Creates a countdown with the supplied number of seconds.
+   *
+   * @param seconds nonnegative countdown duration in seconds
+   */
   public SwingCountdownTimer(int seconds) {
 
     if (seconds < 0) {
@@ -33,7 +37,11 @@ public class SwingCountdownTimer {
     timerLabel.setFont(new Font("SansSerif", Font.BOLD, 22));
   }
 
-  /** Returns the label showing the remaining time. */
+  /**
+   * Returns the label showing the remaining time.
+   *
+   * @return the label displaying the remaining minutes and seconds
+   */
   public JLabel getTimerLabel() {
 
     if (timerLabel == null) {
@@ -43,6 +51,11 @@ public class SwingCountdownTimer {
     return timerLabel;
   }
 
+  /**
+   * Sets the callback invoked when the countdown expires.
+   *
+   * @param action callback to run when time expires, or {@code null} to clear it
+   */
   public void setTimeUpAction(Runnable action) {
     timeUpAction = action;
   }
@@ -79,12 +92,21 @@ public class SwingCountdownTimer {
     }
   }
 
+  /**
+   * Indicates whether the countdown is running.
+   *
+   * @return whether the Swing countdown is active
+   */
   public boolean isRunning() {
 
     return timer != null && timer.isRunning();
   }
 
-  /** Resets the countdown to the supplied number of seconds. */
+  /**
+   * Resets the countdown to the supplied number of seconds.
+   *
+   * @param seconds nonnegative countdown duration in seconds
+   */
   public void reset(int seconds) {
 
     if (seconds < 0) {

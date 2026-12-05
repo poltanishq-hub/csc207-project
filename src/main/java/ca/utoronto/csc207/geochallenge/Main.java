@@ -56,7 +56,11 @@ public final class Main {
     // Utility class; do not instantiate.
   }
 
-  /** Starts the desktop application and connects its screens to their use cases. */
+  /**
+   * Starts the desktop application and connects its screens to their use cases.
+   *
+   * @param args command-line arguments, currently unused
+   */
   public static void main(String[] args) {
     SwingUtilities.invokeLater(
         () -> {

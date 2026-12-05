@@ -23,7 +23,14 @@ import javax.swing.JPanel;
 public final class GameComposition {
   private GameComposition() {}
 
-  /** Builds the daily game and opens the leaderboard for the date of its result. */
+  /**
+   * Builds the daily game and opens the leaderboard for the date of its result.
+   *
+   * @param session player's ordered guesses and persistence for this daily challenge
+   * @param home action that returns the player to the home screen
+   * @param leaderboard action that opens rankings for the completed challenge date
+   * @return a game panel wired to the supplied daily session
+   */
   public static ChallengeGameView create(
       DailyGameSession session, Runnable home, Consumer<LocalDate> leaderboard) {
     Dotenv settings = Dotenv.configure().ignoreIfMissing().load();
@@ -31,13 +38,26 @@ public final class GameComposition {
         session, settings::get, home, result -> resultView(result, home, leaderboard));
   }
 
-  /** Builds the daily game with a leaderboard action that takes no date. */
+  /**
+   * Builds the daily game with a leaderboard action that takes no date.
+   *
+   * @param session player's ordered guesses and persistence for this daily challenge
+   * @param home action that returns the player to the home screen
+   * @param leaderboard navigation action for the leaderboard
+   * @return a game panel wired to the supplied daily session
+   */
   public static ChallengeGameView create(
       DailyGameSession session, Runnable home, Runnable leaderboard) {
     return create(session, home, date -> leaderboard.run());
   }
 
-  /** Builds a practice game with an in-memory result repository. */
+  /**
+   * Builds a practice game with an in-memory result repository.
+   *
+   * @param home action that returns the player to the home screen
+   * @param leaderboard action that opens rankings for the completed challenge date
+   * @return a practice game panel with its own in-memory results
+   */
   public static ChallengeGameView practice(Runnable home, Consumer<LocalDate> leaderboard) {
     return create(
         new DailyGameSession(UUID.randomUUID(), Clock.systemUTC(), new InMemoryResultRepository()),
@@ -45,7 +65,13 @@ public final class GameComposition {
         leaderboard);
   }
 
-  /** Builds a practice game with a leaderboard action that takes no date. */
+  /**
+   * Builds a practice game with a leaderboard action that takes no date.
+   *
+   * @param home action that returns the player to the home screen
+   * @param leaderboard navigation action for the leaderboard
+   * @return a practice game panel with its own in-memory results
+   */
   public static ChallengeGameView practice(Runnable home, Runnable leaderboard) {
     return practice(home, date -> leaderboard.run());
   }

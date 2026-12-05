@@ -9,6 +9,10 @@ import java.util.Optional;
  * Per-process authenticated-player session; no profile, credential, or token is written to disk.
  */
 public final class InMemoryUserSession implements UserSession {
+
+  /** Creates a session with no signed-in player. */
+  public InMemoryUserSession() {}
+
   private PlayerProfile currentPlayer;
 
   @Override

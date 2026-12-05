@@ -14,7 +14,15 @@ public final class RoundResult {
   private final double distanceKm;
   private final int score;
 
-  /** Records the target, guess, distance, and points awarded for one round. */
+  /**
+   * Records the target, guess, distance, and points awarded for one round.
+   *
+   * @param roundNumber one-based round number
+   * @param locationId stable identifier of the target location
+   * @param guess selected point, or {@code null} for a missed guess
+   * @param distanceKm distance to the image in kilometres, or zero for a missed guess
+   * @param score points awarded for the round, from 0 to 5000
+   */
   public RoundResult(
       int roundNumber, String locationId, GeoPoint guess, double distanceKm, int score) {
     if (roundNumber < 1 || roundNumber > 5) {
@@ -40,27 +48,59 @@ public final class RoundResult {
     this.score = score;
   }
 
-  /** Creates a zero-point round for a player who did not guess. */
+  /**
+   * Creates a zero-point round for a player who did not guess.
+   *
+   * @param roundNumber one-based round number
+   * @param locationId stable identifier of the target location
+   * @return a round with no guess, zero distance and zero points
+   */
   public static RoundResult missed(int roundNumber, String locationId) {
     return new RoundResult(roundNumber, locationId, null, 0, 0);
   }
 
+  /**
+   * Returns the round number.
+   *
+   * @return one-based round number
+   */
   public int getRoundNumber() {
     return roundNumber;
   }
 
+  /**
+   * Returns the location ID.
+   *
+   * @return identifier of the target location
+   */
   public String getLocationId() {
     return locationId;
   }
 
+  /**
+   * Returns the guess.
+   *
+   * @return player's selected coordinates, or {@code null} for a missed round
+   */
   public GeoPoint getGuess() {
     return guess;
   }
 
+  /**
+   * Returns the distance from the guess to the target.
+   *
+   * @return distance from the guess to the capture location in kilometres, or zero for a missed
+   *     round
+   */
   public double getDistanceKm() {
     return distanceKm;
   }
 
+  /**
+   * Returns the score.
+   *
+   * @return points awarded for the round
+   */
   public int getScore() {
     return score;
   }

@@ -11,7 +11,11 @@ public final class Round {
 
   private Round() {}
 
-  /** Opens the practice game for the supported round count. */
+  /**
+   * Opens the practice game for the supported round count.
+   *
+   * @param numRounds number of rounds to play; the daily challenge requires five
+   */
   public static void runRounds(int numRounds) {
 
     if (numRounds != SUPPORTED_ROUNDS) {

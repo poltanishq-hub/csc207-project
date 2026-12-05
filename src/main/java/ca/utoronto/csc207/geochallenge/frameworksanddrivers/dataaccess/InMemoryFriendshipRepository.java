@@ -18,11 +18,19 @@ import java.util.stream.Collectors;
 
 /** In-memory fake for FriendshipRepository. */
 public final class InMemoryFriendshipRepository implements FriendshipRepository {
+
+  /** Creates an empty friendship store with no registered profiles. */
+  public InMemoryFriendshipRepository() {}
+
   private final List<Friendship> friendships = Collections.synchronizedList(new ArrayList<>());
   private final Map<String, PlayerProfile> profilesByUsername = new ConcurrentHashMap<>();
   private final Map<UUID, PlayerProfile> profilesById = new ConcurrentHashMap<>();
 
-  /** Indexes a public profile for friend and username lookups. */
+  /**
+   * Indexes a public profile for friend and username lookups.
+   *
+   * @param profile public profile to register for subsequent lookups
+   */
   public void registerProfile(PlayerProfile profile) {
     Objects.requireNonNull(profile, "Profile is required.");
     profilesByUsername.put(profile.getUsername().toLowerCase(Locale.ROOT), profile);

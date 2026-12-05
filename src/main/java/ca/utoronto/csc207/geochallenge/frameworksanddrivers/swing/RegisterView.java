@@ -24,18 +24,43 @@ import javax.swing.UIManager;
 
 /** Swing account-registration panel. */
 public final class RegisterView extends JPanel {
+  /** Handles player actions originating from this screen. */
   private final AuthController controller;
+
+  /** Opens the destination selected by the player. */
   private final AppNavigator navigator;
+
+  /** Holds the presenter output displayed by this screen. */
   private final RegisterViewModel viewModel;
+
+  /** Input for a player's public username. */
   private final JTextField usernameField = new JTextField(24);
+
+  /** Input for the name displayed to other players. */
   private final JTextField displayNameField = new JTextField(24);
+
+  /** Input for the email address used to authenticate. */
   private final JTextField emailField = new JTextField(24);
+
+  /** Input for the player's password. */
   private final JPasswordField passwordField = new JPasswordField(24);
+
+  /** Submits the new account details. */
   private final JButton registerButton = new JButton("Create account");
+
+  /** Returns to the sign-in form. */
   private final JButton loginButton = new JButton("Back to log in");
+
+  /** Displays registration errors and field-specific guidance. */
   private final JTextArea errorMessage = new JTextArea();
 
-  /** Builds the account registration form and binds its field feedback. */
+  /**
+   * Builds the account registration form and binds its field feedback.
+   *
+   * @param controller controller that handles actions from this screen
+   * @param navigator handles navigation between application screens
+   * @param viewModel supplies the presentation state for this screen
+   */
   public RegisterView(
       AuthController controller, AppNavigator navigator, RegisterViewModel viewModel) {
     super(new BorderLayout());

@@ -17,16 +17,32 @@ import javax.swing.SwingUtilities;
 /** Observes the round view model and displays the result of a guess or timeout. */
 public class RoundResultView extends JPanel implements PropertyChangeListener {
 
+  /** Holds the presenter output displayed by this screen. */
   private final RoundViewModel viewModel;
 
+  /** Displays the round number in the standalone reveal. */
   private final JLabel roundLabel = new JLabel("", SwingConstants.CENTER);
+
+  /** Displays the revealed target name. */
   private final JLabel targetLabel = new JLabel("");
+
+  /** Displays the player's coordinates or missed-guess text. */
   private final JLabel guessLabel = new JLabel("");
+
+  /** Displays the distance from the player's guess to the image. */
   private final JLabel distanceLabel = new JLabel("");
+
+  /** Displays the score awarded for the round. */
   private final JLabel pointsLabel = new JLabel("");
+
+  /** Invokes the standalone reveal's continuation action. */
   private final JButton nextButton = new JButton("Next round");
 
-  /** Displays the reveal details alongside the game's map and navigation controls. */
+  /**
+   * Displays the reveal details alongside the game's map and navigation controls.
+   *
+   * @param viewModel supplies the presentation state for this screen
+   */
   public RoundResultView(RoundViewModel viewModel) {
     super(new BorderLayout());
     this.viewModel = viewModel;
@@ -43,7 +59,12 @@ public class RoundResultView extends JPanel implements PropertyChangeListener {
     viewModel.addPropertyChangeListener(this);
   }
 
-  /** Standalone reveal with its own heading and navigation button. */
+  /**
+   * Standalone reveal with its own heading and navigation button.
+   *
+   * @param viewModel supplies the presentation state for this screen
+   * @param onNextRound action invoked when the player continues from the standalone reveal
+   */
   public RoundResultView(RoundViewModel viewModel, Runnable onNextRound) {
     this(viewModel);
     roundLabel.setFont(roundLabel.getFont().deriveFont(Font.BOLD, 22f));

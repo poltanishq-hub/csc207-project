@@ -7,12 +7,21 @@ package ca.utoronto.csc207.geochallenge.frameworksanddrivers.dataaccess;
  * SQL errors.
  */
 public class DataAccessException extends RuntimeException {
-  /** Creates a data access failure with a caller-facing message. */
+  /**
+   * Creates a data access failure with a caller-facing message.
+   *
+   * @param message explanation of the data access failure
+   */
   public DataAccessException(String message) {
     super(message);
   }
 
-  /** Preserves the underlying cause alongside a caller-facing message. */
+  /**
+   * Preserves the underlying cause alongside a caller-facing message.
+   *
+   * @param message explanation of the data access failure
+   * @param cause original failure from the data source or transport
+   */
   public DataAccessException(String message, Throwable cause) {
     super(message, cause);
   }

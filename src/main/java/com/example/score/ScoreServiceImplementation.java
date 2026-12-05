@@ -6,6 +6,9 @@ import com.example.maps.DistanceCalculator;
 /** Scores a location guess using its distance from the round image. */
 public class ScoreServiceImplementation implements ScoreService {
 
+  /** Creates a service that scores guesses by distance. */
+  public ScoreServiceImplementation() {}
+
   @Override
   public double getScore(double[] userMarkerLocation, double[] imageLocation) {
 

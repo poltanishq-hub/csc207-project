@@ -11,7 +11,12 @@ public final class GetLeaderboardInteractor implements GetLeaderboardInputBounda
   private final LeaderboardRepository leaderboardRepository;
   private final GetLeaderboardOutputBoundary outputBoundary;
 
-  /** Connects leaderboard queries to their repository and output boundary. */
+  /**
+   * Connects leaderboard queries to their repository and output boundary.
+   *
+   * @param leaderboardRepository source of global and friends-only rankings
+   * @param outputBoundary presenter that receives the result or a user-facing failure
+   */
   public GetLeaderboardInteractor(
       LeaderboardRepository leaderboardRepository, GetLeaderboardOutputBoundary outputBoundary) {
     this.leaderboardRepository =

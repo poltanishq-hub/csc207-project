@@ -21,7 +21,12 @@ public final class StreetViewPhotoSource implements RoundPhotoSource {
   private final String key;
   private final ObjectMapper json = new ObjectMapper();
 
-  /** Creates a photo source for Google's Street View endpoint. */
+  /**
+   * Creates a photo source for Google's Street View endpoint.
+   *
+   * @param client HTTP client used to retrieve street imagery
+   * @param key Google Street View Static API key for image and metadata requests
+   */
   public StreetViewPhotoSource(HttpClient client, String key) {
     this(client, key, URI.create("https://maps.googleapis.com/maps/api/streetview"));
   }

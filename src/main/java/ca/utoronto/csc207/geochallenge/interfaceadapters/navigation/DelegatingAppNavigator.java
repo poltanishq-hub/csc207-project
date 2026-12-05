@@ -9,9 +9,17 @@ import java.util.Objects;
  * constructed before the frame that implements {@link AppNavigator} exists.
  */
 public final class DelegatingAppNavigator implements AppNavigator {
+
+  /** Creates a navigator that must be connected to a destination before use. */
+  public DelegatingAppNavigator() {}
+
   private AppNavigator delegate;
 
-  /** Connects this adapter to the final navigation implementation exactly once. */
+  /**
+   * Connects this adapter to the final navigation implementation exactly once.
+   *
+   * @param delegate navigator that will handle subsequent screen changes
+   */
   public void setDelegate(AppNavigator delegate) {
     if (this.delegate != null) {
       throw new IllegalStateException("Navigation delegate is already configured.");
