@@ -1,35 +1,40 @@
-
 package com.example.maps;
 
 import javax.swing.JPanel;
 
+/** Controls map display and marker selection for a location guess. */
 public interface MapService {
 
-    void loadMap();
+  /** Initializes the map panel and its interaction handlers. */
+  void loadMap();
 
-    JPanel getMapPanel();
+  /** Returns the Swing panel containing the initialized map. */
+  JPanel getMapPanel();
 
-    void addMarker(
-            double latitude,
-            double longitude
-    );
+  /** Places the program's marker at the given coordinates. */
+  void addMarker(double latitude, double longitude);
 
-    double[] getUserMarker();
+  /** Returns the player's selected coordinates in latitude-longitude order. */
+  double[] getUserMarker();
 
-    void enableUserMarker();
+  /** Enables selecting a guess by clicking on the map. */
+  void enableUserMarker();
 
-    void setUserMarkerEnabled(boolean enabled);
+  /** Enables or disables updates to the player's marker. */
+  void setUserMarkerEnabled(boolean enabled);
 
-    double getLongitude();
+  /** Returns the longitude of the selected marker. */
+  double getLongitude();
 
-    double getLatitude();
+  /** Returns the latitude of the selected marker. */
+  double getLatitude();
 
-    void showCorrectLocation(
-            double latitude,
-            double longitude
-    );
+  /** Displays the target location for comparison with the guess. */
+  void showCorrectLocation(double latitude, double longitude);
 
-    void resetMarkers();
+  /** Clears the round's markers from the map. */
+  void resetMarkers();
 
-    void setMapType(String mapType);
+  /** Switches the tile imagery while retaining the current map position. */
+  void setMapType(String mapType);
 }

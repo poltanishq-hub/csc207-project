@@ -138,9 +138,9 @@ Follow the Clean Architecture dependency rule: **source-code dependencies point 
 ### Layer responsibilities
 
 1. **Entities (`entities`)** — Core game concepts and rules that do not depend on screens or services.
-2. **Use cases (`use_cases`)** — Application-specific operations: authenticate, play/submit a guess, retrieve a result, get a leaderboard, manage friendships. Use cases depend on abstractions (interfaces/ports), not concrete APIs.
-3. **Interface adapters (`interface_adapters`)** — Controllers translate UI input into input data; presenters translate output data into view models; gateway implementations convert between domain objects and external data formats.
-4. **Frameworks and drivers (`frameworks_and_drivers`)** — Swing views, HTTP client, Supabase/JSON implementation details, resource loading, and any map library.
+2. **Use cases (`usecases`)** — Application-specific operations: authenticate, play/submit a guess, retrieve a result, get a leaderboard, manage friendships. Use cases depend on abstractions (interfaces/ports), not concrete APIs.
+3. **Interface adapters (`interfaceadapters`)** — Controllers translate UI input into input data; presenters translate output data into view models; gateway implementations convert between domain objects and external data formats.
+4. **Frameworks and drivers (`frameworksanddrivers`)** — Swing views, HTTP client, Supabase/JSON implementation details, resource loading, and any map library.
 5. **Application wiring (`app`)** — The composition root that creates concrete gateways, use cases, controllers, presenters, and views and connects them together.
 
 ### Suggested package layout
@@ -157,7 +157,7 @@ src/main/java/ca/utoronto/geochallenge/
     DailyResult.java
     Friendship.java
     ScoreCalculator.java
-  use_cases/
+  usecases/
     auth/
       RegisterInputData.java
       RegisterInteractor.java
@@ -180,7 +180,7 @@ src/main/java/ca/utoronto/geochallenge/
     friends/
       FriendshipRepository.java
       ManageFriendsInteractor.java
-  interface_adapters/
+  interfaceadapters/
     controllers/
       AuthController.java
       ChallengeController.java
@@ -196,7 +196,7 @@ src/main/java/ca/utoronto/geochallenge/
       RoundViewModel.java
       ResultViewModel.java
       LeaderboardViewModel.java
-  frameworks_and_drivers/
+  frameworksanddrivers/
     views/
       MainFrame.java
       LoginView.java
@@ -207,7 +207,7 @@ src/main/java/ca/utoronto/geochallenge/
       FinalResultView.java
       LeaderboardView.java
       FriendsView.java
-    data_access/
+    dataaccess/
       SupabaseAuthGateway.java
       SupabaseLeaderboardRepository.java
       SupabaseFriendshipRepository.java
@@ -260,7 +260,7 @@ Swing View
     -> Use-case Interactor
       -> Entity / game rules
       -> Repository interface (declared inward)
-         <- concrete repository in frameworks_and_drivers implements it
+         <- concrete repository in frameworksanddrivers implements it
     -> Output boundary interface
        <- Presenter implements it
           -> ViewModel
