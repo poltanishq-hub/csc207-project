@@ -78,9 +78,13 @@ class RoundResultViewTest {
   }
 
   @Test
-  void newView_showsTheMapPlaceholderAndNextRoundButton() {
-    assertTrue(hasLabelWithText("Guess and target markers will be shown here"));
-    assertEquals("Next round", nextButton().getText());
+  void onlyStandaloneRevealProvidesNextRoundButton() throws Exception {
+    SwingUtilities.invokeAndWait(
+        () -> {
+          RoundResultView embedded = new RoundResultView(new RoundViewModel());
+          assertTrue(findAll(embedded, JButton.class).isEmpty());
+          assertEquals("Next round", nextButton().getText());
+        });
   }
 
   @Test
