@@ -56,7 +56,11 @@ public final class BrowserGuessMap implements GuessMap {
     server.start();
   }
 
-  @Override
+  /**
+   * Returns the address of this browser map.
+   *
+   * @return the loopback map page
+   */
   public URI page() {
     return page;
   }

@@ -9,13 +9,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
-import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import ca.utoronto.csc207.geochallenge.frameworksanddrivers.dataaccess.InMemoryResultRepository;
 import ca.utoronto.csc207.geochallenge.testing.OfflineRoundMap;
 import ca.utoronto.csc207.geochallenge.usecases.challenge.DailyGameSession;
 import ca.utoronto.csc207.geochallenge.usecases.challenge.RoundPhotoSource;
-import java.awt.GraphicsEnvironment;
 import java.io.IOException;
 import java.time.Clock;
 import java.util.UUID;
@@ -67,17 +65,13 @@ class PlayRoundScreenTest {
                     () -> left.set(true),
                     result -> fail("unfinished game opened results")));
     await(
-        "local map failure",
-        () ->
-            hasLabel(
-                screen, "Could not open the local guess map. Check that port 8080 is available."));
+        "local map failure", () -> hasLabel(screen, "Could not open the guess map. Please retry."));
     click(screen, "Retry");
     await(
         "unreadable photo",
         () ->
             hasLabel(
-                screen,
-                "Photo unavailable. Check your connection, Street View key and IP restriction."));
+                screen, "Photo unavailable. Check your connection and Mapillary access token."));
     click(screen, "Retry");
     await("round one ready", () -> button(screen, "Show map").isEnabled());
     assertTrue(onEdt(() -> hasLabel(screen, "Round 1 of 5")));
@@ -91,7 +85,6 @@ class PlayRoundScreenTest {
 
   @Test
   void embeddedMapFailurePausesConfirmationAndRetryPreservesRoundAndSelection() throws Exception {
-    assumeFalse(GraphicsEnvironment.isHeadless(), "JavaFX WebView needs a desktop display");
     screen =
         onEdt(
             () ->

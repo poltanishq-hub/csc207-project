@@ -22,6 +22,9 @@ public interface RoundPhotoSource {
     /** Actual capture coordinates used to score the guess. */
     public final GeoPoint position;
 
+    /** Photo credit to display alongside the image. */
+    public final String credit;
+
     /**
      * Pairs the displayed image with the coordinates used to score it.
      *
@@ -29,6 +32,18 @@ public interface RoundPhotoSource {
      * @param position coordinates where the image was captured
      */
     public Photo(byte[] image, GeoPoint position) {
+      this(image, position, "");
+    }
+
+    /**
+     * Associates the source attribution with its photo.
+     *
+     * @param image encoded photo
+     * @param position capture coordinates
+     * @param credit photographer and provider credit for display
+     */
+    public Photo(byte[] image, GeoPoint position, String credit) {
+      this.credit = credit;
       this.image = image;
       this.position = position;
     }

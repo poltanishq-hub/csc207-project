@@ -4,7 +4,6 @@ import ca.utoronto.csc207.geochallenge.entities.DailyResult;
 import ca.utoronto.csc207.geochallenge.entities.GeoPoint;
 import ca.utoronto.csc207.geochallenge.entities.RoundResult;
 import ca.utoronto.csc207.geochallenge.frameworksanddrivers.views.RoundResultView;
-import ca.utoronto.csc207.geochallenge.interfaceadapters.GuessMap;
 import ca.utoronto.csc207.geochallenge.interfaceadapters.presenters.RoundResultPresenter;
 import ca.utoronto.csc207.geochallenge.interfaceadapters.viewmodels.RoundViewModel;
 import ca.utoronto.csc207.geochallenge.usecases.challenge.ChallengeTarget;
@@ -44,7 +43,7 @@ public final class ChallengeGameView extends JPanel {
      * @return a map that can receive guesses and reveal the target
      * @throws IOException if the map cannot be opened
      */
-    GuessMap open(Runnable selectionChanged) throws IOException;
+    SwingGuessMap open(Runnable selectionChanged) throws IOException;
   }
 
   /** Tracks guesses and saves the current player's daily result. */
@@ -80,6 +79,8 @@ public final class ChallengeGameView extends JPanel {
   /** Displays the current round's image. */
   private final PhotoPanel photo = new PhotoPanel();
 
+  private final JLabel photoCredit = new JLabel();
+
   /** Chooses the visible panel in the card container. */
   private final CardLayout cardLayout = new CardLayout();
 
@@ -87,7 +88,7 @@ public final class ChallengeGameView extends JPanel {
   private final JPanel cards = new JPanel(cardLayout);
 
   /** Embeds the current guess map once it has been opened. */
-  private EmbeddedMapPanel mapPanel;
+  private JPanel mapPanel;
 
   /** Tracks whether the map card is selected. */
   private boolean showingMap;
@@ -111,10 +112,10 @@ public final class ChallengeGameView extends JPanel {
   private final RoundCountdown countdown = new RoundCountdown(timer, this::finishRound);
 
   /** Latest loading state reported by the embedded map. */
-  private EmbeddedMapPanel.Status mapStatus = EmbeddedMapPanel.Status.READY;
+  private SwingGuessMap.Status mapStatus = SwingGuessMap.Status.READY;
 
   /** Receives player guesses and displays the target after each round. */
-  private GuessMap map;
+  private SwingGuessMap map;
 
   /** Background operation currently associated with the game screen. */
   private SwingWorker<?, ?> worker;
@@ -188,7 +189,11 @@ public final class ChallengeGameView extends JPanel {
     bottom.add(message, BorderLayout.NORTH);
     bottom.add(buttons, BorderLayout.SOUTH);
     add(top, BorderLayout.NORTH);
-    cards.add(photo, "photo");
+    JPanel clue = new JPanel(new BorderLayout());
+    clue.add(photo, BorderLayout.CENTER);
+    photoCredit.putClientProperty("html.disable", Boolean.TRUE);
+    clue.add(photoCredit, BorderLayout.SOUTH);
+    cards.add(clue, "photo");
     add(cards, BorderLayout.CENTER);
     add(roundReveal, BorderLayout.EAST);
     add(bottom, BorderLayout.SOUTH);
@@ -197,8 +202,8 @@ public final class ChallengeGameView extends JPanel {
     retryMap.addActionListener(
         e -> {
           showMap(true);
-          mapStatusChanged(EmbeddedMapPanel.Status.LOADING);
-          mapPanel.retry();
+          mapStatusChanged(SwingGuessMap.Status.LOADING);
+          map.retry();
         });
     action.addActionListener(
         e -> {
@@ -238,8 +243,7 @@ public final class ChallengeGameView extends JPanel {
       retry(configurationError.getMessage(), this::startMap);
       return;
     } catch (IOException unavailable) {
-      retry(
-          "Could not open the local guess map. Check that port 8080 is available.", this::startMap);
+      retry("Could not open the guess map. Please retry.", this::startMap);
       return;
     }
     loadRound();
@@ -254,6 +258,7 @@ public final class ChallengeGameView extends JPanel {
     showMap(false);
     openMap.setEnabled(false);
     photo.showImage(null);
+    photoCredit.setText("");
     background(
         () -> {
           RoundPhotoSource.Photo loaded = photos.load(target);
@@ -261,11 +266,12 @@ public final class ChallengeGameView extends JPanel {
           if (image == null) {
             throw new IOException("Unreadable round image.");
           }
-          return new LoadedPhoto(image, loaded.position);
+          return new LoadedPhoto(image, loaded.position, loaded.credit);
         },
         loaded -> {
           actual = loaded.position;
           photo.showImage(loaded.image);
+          photoCredit.setText(loaded.credit);
           map.startRound(round);
           openMap.setEnabled(true);
           countdown.startRound(120);
@@ -273,14 +279,14 @@ public final class ChallengeGameView extends JPanel {
         },
         () ->
             retry(
-                "Photo unavailable. Check your connection, Street View key and IP restriction.",
+                "Photo unavailable. Check your connection and Mapillary access token.",
                 this::loadRound));
   }
 
   private void showMap(boolean show) {
     if (show && mapPanel == null) {
-      mapStatusChanged(EmbeddedMapPanel.Status.LOADING);
-      mapPanel = new EmbeddedMapPanel(map.page(), this::mapStatusChanged);
+      mapStatusChanged(SwingGuessMap.Status.LOADING);
+      mapPanel = map.openPanel(this::mapStatusChanged);
       cards.add(mapPanel, "map");
     }
     showingMap = show;
@@ -288,13 +294,13 @@ public final class ChallengeGameView extends JPanel {
     openMap.setText(show ? "Show photo" : "Show map");
   }
 
-  private void mapStatusChanged(EmbeddedMapPanel.Status status) {
+  private void mapStatusChanged(SwingGuessMap.Status status) {
     if (closed || map == null) {
       return;
     }
     mapStatus = status;
-    countdown.setMapAvailable(status == EmbeddedMapPanel.Status.READY);
-    retryMap.setVisible(status != EmbeddedMapPanel.Status.READY);
+    countdown.setMapAvailable(status == SwingGuessMap.Status.READY);
+    retryMap.setVisible(status != SwingGuessMap.Status.READY);
     if (countdown.isActive()) {
       updateGuessControls();
     }
@@ -303,9 +309,9 @@ public final class ChallengeGameView extends JPanel {
   private void updateGuessControls() {
     GeoPoint guess = map.guess();
     primary("Confirm guess", countdown.canFinish() && guess != null ? this::finishRound : null);
-    if (mapStatus == EmbeddedMapPanel.Status.LOADING) {
+    if (mapStatus == SwingGuessMap.Status.LOADING) {
       message.setText("Loading the map. The round timer is paused.");
-    } else if (mapStatus == EmbeddedMapPanel.Status.FAILED) {
+    } else if (mapStatus == SwingGuessMap.Status.FAILED) {
       message.setText(
           "Map unavailable. The timer is paused. Retry the map to continue this round.");
     } else if (guess != null) {
@@ -418,7 +424,6 @@ public final class ChallengeGameView extends JPanel {
   private void closeResources() {
     countdown.endRound();
     if (mapPanel != null) {
-      mapPanel.close();
       cards.remove(mapPanel);
       mapPanel = null;
     }
@@ -432,7 +437,10 @@ public final class ChallengeGameView extends JPanel {
     final BufferedImage image;
     final GeoPoint position;
 
-    LoadedPhoto(BufferedImage image, GeoPoint position) {
+    final String credit;
+
+    LoadedPhoto(BufferedImage image, GeoPoint position, String credit) {
+      this.credit = credit;
       this.image = image;
       this.position = position;
     }
