@@ -35,7 +35,11 @@ public final class ChallengeGameView extends JPanel {
     private final JLabel heading = new JLabel();
     private final JLabel message = new JLabel();
     private final PhotoPanel photo = new PhotoPanel();
-    private final JButton openMap = new JButton("Open guess map");
+    private final CardLayout cardLayout = new CardLayout();
+    private final JPanel cards = new JPanel(cardLayout);
+    private EmbeddedMapPanel mapPanel;
+    private boolean showingMap;
+    private final JButton openMap = new JButton("Show map");
     private final JButton action = new JButton();
     private final JButton leave = new JButton("Return home");
     private final Timer_in_Swing timer = new Timer_in_Swing(120);
@@ -67,9 +71,10 @@ public final class ChallengeGameView extends JPanel {
         bottom.add(message, BorderLayout.NORTH);
         bottom.add(buttons, BorderLayout.SOUTH);
         add(top, BorderLayout.NORTH);
-        add(photo, BorderLayout.CENTER);
+        cards.add(photo, "photo");
+        add(cards, BorderLayout.CENTER);
         add(bottom, BorderLayout.SOUTH);
-        openMap.addActionListener(e -> browse());
+        openMap.addActionListener(e -> showMap(!showingMap));
         action.addActionListener(e -> { if (primary != null) primary.run(); });
         leave.addActionListener(e -> returnHome());
         timer.setTimeUpAction(this::finishRound);
@@ -106,6 +111,7 @@ public final class ChallengeGameView extends JPanel {
         heading.setText("Round " + round + " of 5");
         message.setText("Loading the round photo…");
         primary("Loading…", null);
+        showMap(false);
         openMap.setEnabled(false);
         photo.showImage(null);
         background(() -> {
@@ -118,7 +124,7 @@ public final class ChallengeGameView extends JPanel {
             photo.showImage(loaded.image);
             map.startRound(round);
             openMap.setEnabled(true);
-            message.setText("Study the photo, then open the guess map in your browser.");
+            message.setText("Study the photo, then select Show map to place your guess.");
             primary("Confirm guess", null);
             timer.reset(120);
             timer.start();
@@ -126,14 +132,14 @@ public final class ChallengeGameView extends JPanel {
                 this::loadRound));
     }
 
-    private void browse() {
-        try {
-            Desktop.getDesktop().browse(map.page());
-        } catch (IOException | UnsupportedOperationException | SecurityException unavailable) {
-            JTextField address = new JTextField(map.page().toString());
-            address.setEditable(false);
-            JOptionPane.showMessageDialog(this, address, "Copy this address into your browser", JOptionPane.INFORMATION_MESSAGE);
+    private void showMap(boolean show) {
+        if (show && mapPanel == null) {
+            mapPanel = new EmbeddedMapPanel(map.page());
+            cards.add(mapPanel, "map");
         }
+        showingMap = show;
+        cardLayout.show(cards, show ? "map" : "photo");
+        openMap.setText(show ? "Show photo" : "Show map");
     }
 
     private void finishRound() {
@@ -141,7 +147,8 @@ public final class ChallengeGameView extends JPanel {
         GeoPoint guess = map.reveal(actual);
         RoundResult result = session.finishRound(round, guess, actual);
         String distance = guess == null ? "No guess" : String.format("%,.1f km away", result.getDistanceKm());
-        message.setText(String.format("%s — %s · %,d points. Open the map to see the answer.",
+        showMap(true);
+        message.setText(String.format("%s — %s · %,d points.",
                 session.target(round).name, distance, result.getScore()));
         if (round == 5) {
             save();
@@ -215,6 +222,11 @@ public final class ChallengeGameView extends JPanel {
 
     private void closeResources() {
         timer.stop();
+        if (mapPanel != null) {
+            mapPanel.close();
+            cards.remove(mapPanel);
+            mapPanel = null;
+        }
         if (map != null) {
             map.close();
             map = null;

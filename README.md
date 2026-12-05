@@ -38,8 +38,8 @@ you can alternatively use a local, git-ignored `.env`.
 
 1. Enable **Street View Static API** and **Maps JavaScript API** in your billing-enabled Google Cloud project.
 2. Restrict `GOOGLE_STREET_VIEW_STATIC_API_KEY` to Street View Static API and the public IP addresses of the computers/networks used for the demo. Restrict `GOOGLE_MAPS_JAVASCRIPT_API_KEY` to Maps JavaScript API and allow the website `http://localhost:8080/*`.
-3. Run `ca.utoronto.csc207.geochallenge.Main`, sign in and click **Play today's challenge**. Leave local TCP port 8080 available. The game starts a loopback-only listener on the player's computer.
-4. Study the Street View photo in Swing. Click **Open guess map**, place or move the marker in your browser, then switch back to Swing and click **Confirm guess**. The same browser tab follows all five rounds and reveals both markers after each guess. Each round has a two-minute timer. An unanswered timeout earns zero.
+3. Run `ca.utoronto.csc207.geochallenge.Main`, sign in and click **Play today's challenge**. Leave local TCP port 8080 available. The embedded map uses this loopback address internally.
+4. Study the Street View photo in Swing. Click **Show map** to place or move the marker inside the game window. Use **Show photo** to revisit the clue, then **Confirm guess** to reveal the answer on the map. Each round has a two-minute timer. An unanswered timeout earns zero.
 5. Complete round five and open **View final results**. Returning to Play on the same Toronto date opens the saved result. A failed image load retries the same target, and a failed save can be retried in the same session.
 
 `GameComposition` selects the Google adapters. The optional `MapillaryPhotoSource` implements the same photo interface and uses `MAPILLARY_ACCESS_TOKEN` when constructed. A game never switches providers mid-round.
