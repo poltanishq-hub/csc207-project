@@ -11,7 +11,15 @@ import java.io.IOException;
 
 /** Optional adapter for the original Mapillary pipeline. Construct only when selecting Mapillary. */
 public final class MapillaryPhotoSource implements RoundPhotoSource {
-    private final MapillaryServiceImplementation service = new MapillaryServiceImplementation();
+    private final MapillaryServiceImplementation service;
+
+    public MapillaryPhotoSource() {
+        this(new MapillaryServiceImplementation());
+    }
+
+    MapillaryPhotoSource(MapillaryServiceImplementation service) {
+        this.service = service;
+    }
 
     @Override
     public synchronized Photo load(ChallengeTarget target) throws Exception {
