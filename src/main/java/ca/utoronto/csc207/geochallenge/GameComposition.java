@@ -1,5 +1,6 @@
 package ca.utoronto.csc207.geochallenge;
 
+import ca.utoronto.csc207.geochallenge.entities.DailyResult;
 import ca.utoronto.csc207.geochallenge.frameworks_and_drivers.data_access.InMemoryResultRepository;
 import ca.utoronto.csc207.geochallenge.frameworks_and_drivers.maps.BrowserGuessMap;
 import ca.utoronto.csc207.geochallenge.frameworks_and_drivers.maps.StreetViewPhotoSource;
@@ -11,6 +12,8 @@ import ca.utoronto.csc207.geochallenge.frameworks_and_drivers.views.FinalResultV
 import ca.utoronto.csc207.geochallenge.interface_adapters.presenters.ChallengePresenter;
 import ca.utoronto.csc207.geochallenge.interface_adapters.view_models.ResultViewModel;
 import ca.utoronto.csc207.geochallenge.use_cases.challenge.GetDailyResultOutputData;
+import javax.swing.JPanel;
+import java.util.function.Function;
 import java.net.http.HttpClient;
 import java.time.Clock;
 import java.util.UUID;
@@ -21,10 +24,8 @@ public final class GameComposition {
 
     public static ChallengeGameView create(DailyGameSession session, Runnable home, Runnable leaderboard) {
         Dotenv settings = Dotenv.configure().ignoreIfMissing().load();
-        String browserKey = required(settings, "GOOGLE_MAPS_JAVASCRIPT_API_KEY");
-        String photoKey = required(settings, "GOOGLE_STREET_VIEW_STATIC_API_KEY");
-        return new ChallengeGameView(session, new StreetViewPhotoSource(HttpClient.newHttpClient(), photoKey),
-                changed -> new BrowserGuessMap(browserKey, changed), home, result -> {
+        return createWithGoogle(session, settings::get, home,
+                result -> {
                     ResultViewModel model = new ResultViewModel();
                     FinalResultView view = new FinalResultView(model, leaderboard, home);
                     new ChallengePresenter(model).prepareSuccessView(new GetDailyResultOutputData(result));
@@ -37,8 +38,17 @@ public final class GameComposition {
                 home, leaderboard);
     }
 
-    private static String required(Dotenv settings, String name) {
-        String value = settings.get(name);
+    static ChallengeGameView createWithGoogle(DailyGameSession session, Function<String, String> settings,
+                                              Runnable home, Function<DailyResult, JPanel> resultScreen) {
+        return new ChallengeGameView(session,
+                () -> new StreetViewPhotoSource(HttpClient.newHttpClient(),
+                        required(settings, "GOOGLE_STREET_VIEW_STATIC_API_KEY")),
+                changed -> new BrowserGuessMap(required(settings, "GOOGLE_MAPS_JAVASCRIPT_API_KEY"), changed),
+                home, resultScreen);
+    }
+
+    private static String required(Function<String, String> settings, String name) {
+        String value = settings.apply(name);
         if (value == null || value.isBlank()) {
             throw new IllegalStateException("Set " + name + " in the run configuration or .env and restart.");
         }
