@@ -18,8 +18,8 @@ import java.util.Locale;
 
 public class MapillaryServiceImplementation {
 
-    private static final String IMAGES_ENDPOINT =
-            "https://graph.mapillary.com/images";
+    private static final URI GRAPH_ENDPOINT = URI.create("https://graph.mapillary.com/");
+    private final URI graphEndpoint;
 
     // Bbox area: 0.09 x 0.09 = 0.0081 square degrees.
     private static final double BBOX_HALF_SIZE = 0.045;
@@ -44,7 +44,12 @@ public class MapillaryServiceImplementation {
 
     public MapillaryServiceImplementation() {
 
-        accessToken = loadAccessToken();
+        this(GRAPH_ENDPOINT, loadAccessToken());
+    }
+
+    MapillaryServiceImplementation(URI graphEndpoint, String accessToken) {
+        this.graphEndpoint = graphEndpoint;
+        this.accessToken = accessToken;
 
         if (accessToken == null || accessToken.isBlank()) {
             throw new IllegalStateException(
@@ -66,7 +71,7 @@ public class MapillaryServiceImplementation {
     // LOAD ACCESS TOKEN
     // --------------------------------------------------
 
-    private String loadAccessToken() {
+    private static String loadAccessToken() {
 
         String token = System.getenv(
                 "MAPILLARY_ACCESS_TOKEN"
@@ -120,7 +125,7 @@ public class MapillaryServiceImplementation {
         );
 
         String requestUrl =
-                IMAGES_ENDPOINT
+                graphEndpoint.resolve("images")
                         + "?fields=id,thumb_2048_url,thumb_1024_url,geometry,computed_geometry"
                         + "&bbox=" + bbox
                         + "&limit=" + MAX_METADATA_RESULTS;
@@ -129,7 +134,7 @@ public class MapillaryServiceImplementation {
     }
 
     public BufferedImage getImage(String imageId) throws Exception {
-        String url = "https://graph.mapillary.com/" + imageId
+        String url = graphEndpoint.toString() + imageId
                 + "?fields=id,thumb_2048_url,thumb_1024_url,geometry,computed_geometry";
         return loadImage(url, imageId);
     }
