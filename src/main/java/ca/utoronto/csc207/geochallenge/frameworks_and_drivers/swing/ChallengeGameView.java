@@ -3,7 +3,10 @@ package ca.utoronto.csc207.geochallenge.frameworks_and_drivers.swing;
 import ca.utoronto.csc207.geochallenge.entities.DailyResult;
 import ca.utoronto.csc207.geochallenge.entities.GeoPoint;
 import ca.utoronto.csc207.geochallenge.entities.RoundResult;
+import ca.utoronto.csc207.geochallenge.frameworks_and_drivers.views.RoundResultView;
 import ca.utoronto.csc207.geochallenge.interface_adapters.GuessMap;
+import ca.utoronto.csc207.geochallenge.interface_adapters.presenters.RoundResultPresenter;
+import ca.utoronto.csc207.geochallenge.interface_adapters.view_models.RoundViewModel;
 import ca.utoronto.csc207.geochallenge.use_cases.challenge.ChallengeTarget;
 import ca.utoronto.csc207.geochallenge.use_cases.challenge.DailyGameSession;
 import ca.utoronto.csc207.geochallenge.use_cases.challenge.RoundPhotoSource;
@@ -34,6 +37,8 @@ public final class ChallengeGameView extends JPanel {
     private final MapFactory maps;
     private final Runnable home;
     private final Function<DailyResult, JPanel> resultScreen;
+    private final RoundResultPresenter roundPresenter;
+    private final RoundResultView roundReveal;
     private final JLabel heading = new JLabel();
     private final JLabel message = new JLabel();
     private final PhotoPanel photo = new PhotoPanel();
@@ -68,6 +73,10 @@ public final class ChallengeGameView extends JPanel {
         this.maps = maps;
         this.home = home;
         this.resultScreen = resultScreen;
+        RoundViewModel roundModel = new RoundViewModel();
+        roundPresenter = new RoundResultPresenter(roundModel);
+        roundReveal = new RoundResultView(roundModel);
+        roundReveal.setVisible(false);
         setPreferredSize(new Dimension(900, 620));
         setBorder(BorderFactory.createEmptyBorder(12, 18, 12, 18));
         JPanel top = new JPanel(new BorderLayout());
@@ -84,6 +93,7 @@ public final class ChallengeGameView extends JPanel {
         add(top, BorderLayout.NORTH);
         cards.add(photo, "photo");
         add(cards, BorderLayout.CENTER);
+        add(roundReveal, BorderLayout.EAST);
         add(bottom, BorderLayout.SOUTH);
         openMap.addActionListener(e -> showMap(!showingMap));
         retryMap.setVisible(false);
@@ -123,6 +133,7 @@ public final class ChallengeGameView extends JPanel {
     }
 
     private void loadRound() {
+        roundReveal.setVisible(false);
         ChallengeTarget target = session.target(round);
         heading.setText("Round " + round + " of 5");
         message.setText("Loading the round photo…");
@@ -185,14 +196,17 @@ public final class ChallengeGameView extends JPanel {
         countdown.endRound();
         GeoPoint guess = map.reveal(actual);
         RoundResult result = session.finishRound(round, guess, actual);
-        String distance = guess == null ? "No guess" : String.format("%,.1f km away", result.getDistanceKm());
         showMap(true);
-        String reveal = String.format("%s — %s · %,d points.",
-                session.target(round).name, distance, result.getScore());
-        if (round == 5) {
-            saveFinalScore(reveal);
+        showRoundResult(result);
+    }
+
+    void showRoundResult(RoundResult result) {
+        roundPresenter.present(result);
+        roundReveal.setVisible(true);
+        if (result.getRoundNumber() == 5) {
+            saveFinalScore();
         } else {
-            message.setText(reveal);
+            message.setText("");
             primary("Next round", () -> {
                 round++;
                 loadRound();
@@ -200,17 +214,17 @@ public final class ChallengeGameView extends JPanel {
         }
     }
 
-    void saveFinalScore(String reveal) {
-        message.setText(reveal);
+    private void saveFinalScore() {
+        message.setText("");
         primary("Saving score…", null);
         leave.setEnabled(false);
         background(session::save, result -> {
             leave.setEnabled(true);
-            message.setText(reveal + " Score saved.");
+            message.setText("Score saved.");
             primary("View final results", () -> summary(result));
         }, () -> {
             leave.setEnabled(true);
-            retry("Your score could not be saved. Retry before leaving.", () -> saveFinalScore(reveal));
+            retry("Your score could not be saved. Retry before leaving.", this::saveFinalScore);
         });
     }
 

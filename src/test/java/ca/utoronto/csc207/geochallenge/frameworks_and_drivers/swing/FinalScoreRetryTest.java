@@ -2,6 +2,8 @@ package ca.utoronto.csc207.geochallenge.frameworks_and_drivers.swing;
 
 import ca.utoronto.csc207.geochallenge.entities.DailyResult;
 import ca.utoronto.csc207.geochallenge.entities.GeoPoint;
+import ca.utoronto.csc207.geochallenge.entities.RoundResult;
+import ca.utoronto.csc207.geochallenge.frameworks_and_drivers.views.RoundResultView;
 import ca.utoronto.csc207.geochallenge.use_cases.challenge.DailyGameSession;
 import ca.utoronto.csc207.geochallenge.use_cases.challenge.ResultRepository;
 import org.junit.jupiter.api.Test;
@@ -47,8 +49,8 @@ class FinalScoreRetryTest {
         };
         DailyGameSession session = new DailyGameSession(UUID.randomUUID(), Clock.systemUTC(), repository);
         GeoPoint point = new GeoPoint(43, -79);
-        for (int round = 1; round <= 5; round++) session.finishRound(round, point, point);
-        String reveal = session.target(5).name + " — 0.0 km away · 5,000 points.";
+        for (int round = 1; round < 5; round++) session.finishRound(round, point, point);
+        RoundResult finalRound = session.finishRound(5, null, point);
         BlockingQueue<String> actions = new LinkedBlockingQueue<>();
         AtomicReference<DailyResult> opened = new AtomicReference<>();
         SwingUtilities.invokeAndWait(() -> {
@@ -65,24 +67,37 @@ class FinalScoreRetryTest {
             action.addPropertyChangeListener("text", e -> actions.add((String) e.getNewValue()));
         });
         assertEquals("Retry", actions.poll(5, TimeUnit.SECONDS)); // Initial map lookup finished.
-        SwingUtilities.invokeAndWait(() -> view.saveFinalScore(reveal));
+        SwingUtilities.invokeAndWait(() -> {
+            view.showRoundResult(finalRound);
+            assertMissedRoundIsVisible(session.target(5).name);
+        });
         assertEquals("Saving score…", actions.poll(5, TimeUnit.SECONDS));
         assertEquals("Retry", actions.poll(5, TimeUnit.SECONDS));
         SwingUtilities.invokeAndWait(() -> {
             assertEquals("Your score could not be saved. Retry before leaving.", message.getText());
+            assertMissedRoundIsVisible(session.target(5).name);
             action.doClick(0);
-            assertEquals(reveal, message.getText());
+            assertEquals("", message.getText());
             assertFalse(action.isEnabled());
         });
         assertEquals("Saving score…", actions.poll(5, TimeUnit.SECONDS));
         assertEquals("View final results", actions.poll(5, TimeUnit.SECONDS));
         SwingUtilities.invokeAndWait(() -> {
-            assertEquals(reveal + " Score saved.", message.getText());
+            assertEquals("Score saved.", message.getText());
+            assertMissedRoundIsVisible(session.target(5).name);
             action.doClick(0);
         });
         assertEquals(2, attempts.get());
         assertNotNull(stored.get());
         assertSame(stored.get(), opened.get());
+    }
+
+    private void assertMissedRoundIsVisible(String targetName) {
+        RoundResultView reveal = find(view, RoundResultView.class, panel -> panel.isVisible());
+        assertNotNull(reveal);
+        for (String text : new String[]{"Actual location: " + targetName, "Your guess: No guess", "Distance: —", "Points: 0"}) {
+            assertNotNull(find(reveal, JLabel.class, label -> text.equals(label.getText())), text);
+        }
     }
 
     private static <T> T find(Container parent, Class<T> type, Predicate<T> matches) {
