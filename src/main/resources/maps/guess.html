@@ -12,19 +12,22 @@
   </style>
 </head>
 <body>
-<header><strong id="round">GeoChallenge</strong> · <span id="status" role="status">Loading Google Maps…</span>
-  <button id="retry" hidden onclick="location.reload()">Retry map</button></header>
+<header><strong id="round">GeoChallenge</strong> · <span id="status" role="status">Loading Google Maps…</span></header>
 <div id="map" aria-label="Guess map"></div>
 <script>
 const statusLine = document.getElementById('status');
 let mapFailed = false;
+const loadTimeout = setTimeout(mapError, 20000);
 function mapError() {
   mapFailed = true;
-  statusLine.textContent = 'Google Maps could not load. Check your connection and the Maps JavaScript key’s localhost restriction.';
-  document.getElementById('retry').hidden = false;
+  clearTimeout(loadTimeout);
+  statusLine.textContent = 'Google Maps is unavailable. Select Retry map to reconnect.';
+  document.title = 'Guess map unavailable';
 }
 window.gm_authFailure = mapError;
-async function initMap() {
+window.addEventListener('offline', mapError);
+window.initMap = () => initializeMap().catch(mapError);
+async function initializeMap() {
   const {Map, OverlayView, RenderingType} = await google.maps.importLibrary('maps');
   const world = {lat: 15, lng: 0};
   const map = new Map(document.getElementById('map'), {
@@ -60,7 +63,22 @@ async function initMap() {
   const target = new Pin('★', 'Actual location');
   let round = 0;
   let locked = false;
+  let hasGuess = false;
   let writing = false;
+  let tilesReady = false;
+  function reportReady() {
+    if (tilesReady && round && !mapFailed) {
+      clearTimeout(loadTimeout);
+      if (document.title !== 'Guess map ready') document.title = 'Guess map ready';
+      statusLine.textContent = locked ? '★ marks the answer.'
+        : hasGuess ? 'Marker placed. Click to move it or select Confirm guess.'
+        : 'Click the map to place your guess.';
+    }
+  }
+  map.addListener('tilesloaded', () => {
+    tilesReady = true;
+    reportReady();
+  });
   function position(point) {
     return {lat: point.latitude, lng: point.longitude};
   }
@@ -76,6 +94,7 @@ async function initMap() {
     const firstReveal = state.target && (!locked || state.round !== round);
     round = state.round;
     locked = Boolean(state.target);
+    hasGuess = Boolean(state.guess);
     marker.show(state.guess);
     target.show(state.target);
     if (firstReveal) {
@@ -85,12 +104,10 @@ async function initMap() {
       map.fitBounds(bounds, 70);
     }
     document.getElementById('round').textContent = 'Round ' + round + ' of 5';
-    statusLine.textContent = locked ? '★ marks the answer.'
-      : state.guess ? 'Marker placed. Click to move it or select Confirm guess.'
-      : 'Click the map to place your guess.';
+    reportReady();
   }
   map.addListener('click', async event => {
-    if (locked || writing || !round || !event.latLng) return;
+    if (mapFailed || !tilesReady || locked || writing || !round || !event.latLng) return;
     writing = true;
     try {
       const response = await fetch('guess', {method: 'POST', headers: {'Content-Type': 'application/json'},
@@ -98,7 +115,7 @@ async function initMap() {
       if (!response.ok && response.status !== 409) throw new Error();
       await refresh();
     } catch {
-      statusLine.textContent = 'Could not send this guess. Try placing the marker again.';
+      mapError();
     } finally { writing = false; }
   });
   async function poll() {
@@ -107,7 +124,7 @@ async function initMap() {
       if (!writing) await refresh();
       setTimeout(poll, 800);
     } catch {
-      statusLine.textContent = 'This map session is closed. Open the map from the current game.';
+      mapError();
     }
   }
   poll();
