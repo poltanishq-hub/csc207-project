@@ -1,6 +1,7 @@
 package com.example.score;
 
 import com.example.maps.DistanceCalculator;
+import ca.utoronto.csc207.geochallenge.use_cases.challenge.DailyGameSession;
 
 public class ScoreServiceImplementation
         implements ScoreService {
@@ -16,7 +17,7 @@ public class ScoreServiceImplementation
                         imageLocation
                 );
 
-        return Math.round(5000 * Math.exp(-distance / 2000.0));
+        return DailyGameSession.scoreForDistance(distance);
     }
 
     @Override

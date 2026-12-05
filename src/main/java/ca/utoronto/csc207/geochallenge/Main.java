@@ -39,8 +39,7 @@ import ca.utoronto.csc207.geochallenge.use_cases.friends.ManageFriendsInteractor
 import ca.utoronto.csc207.geochallenge.use_cases.leaderboard.GetLeaderboardInteractor;
 import ca.utoronto.csc207.geochallenge.use_cases.leaderboard.LeaderboardRepository;
 
-import com.example.gameround.DailyGameSession;
-import com.example.swing.Game_Screen;
+import ca.utoronto.csc207.geochallenge.use_cases.challenge.DailyGameSession;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import java.net.http.HttpClient;
@@ -122,8 +121,8 @@ public final class Main {
 
         MainFrame mainFrame = new MainFrame(
                 loginView, registerView, homeView, leaderboardView, friendsView,
-                () -> new Game_Screen(new DailyGameSession(
-                        userSession.currentUser().orElseThrow().getUserId(), clock), resultRepository));
+                (home, leaderboard) -> GameComposition.create(new DailyGameSession(
+                        userSession.currentUser().orElseThrow().getUserId(), clock, resultRepository), home, leaderboard));
         navigator.setDelegate(mainFrame);
         return mainFrame;
     }

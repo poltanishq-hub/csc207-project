@@ -2,7 +2,8 @@ package ca.utoronto.csc207.geochallenge.frameworks_and_drivers.swing;
 
 import ca.utoronto.csc207.geochallenge.interface_adapters.navigation.AppNavigator;
 import ca.utoronto.csc207.geochallenge.interface_adapters.navigation.AppScreen;
-import com.example.swing.Game_Screen;
+import ca.utoronto.csc207.geochallenge.GameComposition;
+import java.util.function.BiFunction;
 
 import javax.swing.BorderFactory;
 import javax.swing.JFrame;
@@ -23,7 +24,7 @@ public final class MainFrame extends JFrame implements AppNavigator {
     private final Runnable leaderboardRefresh;
     private final Runnable friendsRefresh;
     private JPanel gameCard;
-    private java.util.function.Supplier<Game_Screen> gameFactory = Game_Screen::new;
+    private BiFunction<Runnable, Runnable, JPanel> gameFactory = GameComposition::practice;
 
     /**
      * Temporary constructor retained until full composition root wiring.
@@ -48,7 +49,7 @@ public final class MainFrame extends JFrame implements AppNavigator {
 
     public MainFrame(LoginView login, RegisterView register, HomeView home,
                      LeaderboardView leaderboard, FriendsView friends,
-                     java.util.function.Supplier<Game_Screen> gameFactory) {
+                     BiFunction<Runnable, Runnable, JPanel> gameFactory) {
         this(login, register, home, leaderboard, friends);
         this.gameFactory = gameFactory;
     }
@@ -82,18 +83,14 @@ public final class MainFrame extends JFrame implements AppNavigator {
         }
         if (screen == AppScreen.GAME && gameCard == null) {
             try {
-                Game_Screen game = gameFactory.get();
-                gameCard = game.createPanel(() -> {
-                    show(AppScreen.HOME);
-                    cards.remove(gameCard);
-                    gameCard = null;
-                });
+                gameCard = gameFactory.apply(() -> leaveGame(AppScreen.HOME),
+                        () -> leaveGame(AppScreen.LEADERBOARD));
                 cards.add(gameCard, AppScreen.GAME.name());
                 pack();
             }
             catch (IllegalStateException exception) {
                 JOptionPane.showMessageDialog(this,
-                        "Could not open the challenge. Check your MAPILLARY_ACCESS_TOKEN.",
+                        exception.getMessage(),
                         "Challenge unavailable", JOptionPane.ERROR_MESSAGE);
                 return;
             }
@@ -108,6 +105,12 @@ public final class MainFrame extends JFrame implements AppNavigator {
             friendsRefresh.run();
         }
         cardLayout.show(cards, screen.name());
+    }
+
+    private void leaveGame(AppScreen destination) {
+        cards.remove(gameCard);
+        gameCard = null;
+        show(destination);
     }
 
     private static JPanel setupPanel() {

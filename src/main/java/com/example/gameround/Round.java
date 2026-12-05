@@ -1,7 +1,8 @@
 
 package com.example.gameround;
 
-import com.example.swing.Game_Screen;
+import ca.utoronto.csc207.geochallenge.GameComposition;
+import javax.swing.JFrame;
 
 import javax.swing.SwingUtilities;
 
@@ -20,9 +21,14 @@ public final class Round {
             );
         }
 
-        SwingUtilities.invokeLater(
-                () -> new Game_Screen().initialize()
-        );
+        SwingUtilities.invokeLater(() -> {
+            JFrame frame = new JFrame("GeoChallenge");
+            frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+            frame.setContentPane(GameComposition.practice(frame::dispose, frame::dispose));
+            frame.pack();
+            frame.setLocationRelativeTo(null);
+            frame.setVisible(true);
+        });
     }
 
     public static void startIndividualRound() {
