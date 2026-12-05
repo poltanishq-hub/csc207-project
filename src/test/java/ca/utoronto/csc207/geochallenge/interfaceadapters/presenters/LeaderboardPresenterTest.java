@@ -19,6 +19,8 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class LeaderboardPresenterTest {
   private static final LocalDate DATE = LocalDate.of(2026, 11, 29);
@@ -60,16 +62,19 @@ class LeaderboardPresenterTest {
     assertEquals(20015, row.getTotalScore());
   }
 
-  @Test
-  void setsExplicitEmptyMessageForFriendsLeaderboard() {
+  @ParameterizedTest
+  @CsvSource({
+    "GLOBAL, No players have completed this challenge.",
+    "FRIENDS, No friends have completed this challenge."
+  })
+  void showsEmptyMessageForSelectedChallenge(LeaderboardScope scope, String expectedMessage) {
     LeaderboardViewModel viewModel = new LeaderboardViewModel();
     LeaderboardPresenter presenter = new LeaderboardPresenter(viewModel);
 
     presenter.prepareSuccessView(
-        new GetLeaderboardOutputData(
-            DATE, LeaderboardScope.FRIENDS, Collections.emptyList(), UUID.randomUUID()));
+        new GetLeaderboardOutputData(DATE, scope, Collections.emptyList(), UUID.randomUUID()));
 
     assertTrue(viewModel.getRows().isEmpty());
-    assertEquals("No friends have completed today's challenge yet.", viewModel.getEmptyMessage());
+    assertEquals(expectedMessage, viewModel.getEmptyMessage());
   }
 }

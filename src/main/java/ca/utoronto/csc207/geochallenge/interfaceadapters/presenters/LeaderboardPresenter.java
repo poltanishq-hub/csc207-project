@@ -105,7 +105,7 @@ public final class LeaderboardPresenter implements GetLeaderboardOutputBoundary 
 
   private static String emptyMessageFor(LeaderboardScope scope) {
     return scope == LeaderboardScope.FRIENDS
-        ? "No friends have completed today's challenge yet."
-        : "No players have completed today's challenge yet.";
+        ? "No friends have completed this challenge."
+        : "No players have completed this challenge.";
   }
 }
