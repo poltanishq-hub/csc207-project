@@ -19,6 +19,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /** Displays one game on the EDT. Network I/O runs in cancellable background workers. */
 public final class ChallengeGameView extends JPanel {
@@ -28,7 +29,8 @@ public final class ChallengeGameView extends JPanel {
     }
 
     private final DailyGameSession session;
-    private final RoundPhotoSource photos;
+    private final Supplier<RoundPhotoSource> photoFactory;
+    private RoundPhotoSource photos;
     private final MapFactory maps;
     private final Runnable home;
     private final Function<DailyResult, JPanel> resultScreen;
@@ -55,9 +57,14 @@ public final class ChallengeGameView extends JPanel {
 
     public ChallengeGameView(DailyGameSession session, RoundPhotoSource photos, MapFactory maps,
                              Runnable home, Function<DailyResult, JPanel> resultScreen) {
+        this(session, () -> photos, maps, home, resultScreen);
+    }
+
+    public ChallengeGameView(DailyGameSession session, Supplier<RoundPhotoSource> photoFactory, MapFactory maps,
+                             Runnable home, Function<DailyResult, JPanel> resultScreen) {
         super(new BorderLayout(10, 10));
         this.session = session;
-        this.photos = photos;
+        this.photoFactory = photoFactory;
         this.maps = maps;
         this.home = home;
         this.resultScreen = resultScreen;
@@ -101,13 +108,18 @@ public final class ChallengeGameView extends JPanel {
 
     private void startMap() {
         try {
+            photos = photoFactory.get();
             map = maps.open(() -> SwingUtilities.invokeLater(() -> {
                 if (!closed && countdown.canFinish()) updateGuessControls();
             }));
-            loadRound();
+        } catch (IllegalStateException configurationError) {
+            retry(configurationError.getMessage(), this::startMap);
+            return;
         } catch (IOException unavailable) {
             retry("Could not open the local guess map. Check that port 8080 is available.", this::startMap);
+            return;
         }
+        loadRound();
     }
 
     private void loadRound() {
