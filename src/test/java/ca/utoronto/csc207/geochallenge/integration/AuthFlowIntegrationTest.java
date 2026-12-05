@@ -209,10 +209,12 @@ class AuthFlowIntegrationTest {
     gateway.loginResult = AuthenticationResult.success(profile());
     onEdt(
         () -> {
-          components(login, JPasswordField.class).get(0).setText("password1");
+          JPasswordField password = components(login, JPasswordField.class).get(0);
+          password.setText("password1");
+          password.postActionEvent();
+          assertFalse(button(login, "Log in").isEnabled());
           return null;
         });
-    click(login, "Log in");
     await("successful login", () -> button(login, "Log in").isEnabled());
     assertEquals(AppScreen.HOME, fixture.navigator.lastScreen);
     HomeView home =
