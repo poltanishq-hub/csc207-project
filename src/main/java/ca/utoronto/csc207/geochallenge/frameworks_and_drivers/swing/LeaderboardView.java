@@ -220,12 +220,6 @@ public final class LeaderboardView extends JPanel {
             return;
         }
 
-        selectedScope = viewModel.getScope();
-        if (viewModel.getChallengeDate() != null) {
-            selectedDate = viewModel.getChallengeDate();
-        }
-        updateHeaderState();
-
         tableModel.setRowCount(0);
         for (LeaderboardRow row : viewModel.getRows()) {
             String playerLabel = row.getDisplayName() + " (@" + row.getUsername() + ")"

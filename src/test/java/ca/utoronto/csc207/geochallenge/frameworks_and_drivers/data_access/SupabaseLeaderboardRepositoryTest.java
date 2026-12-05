@@ -68,11 +68,41 @@ class SupabaseLeaderboardRepositoryTest {
         assertTrue(query.contains(USER_2.toString()));
     }
 
+    @Test
+    void olderViewWithIncompleteRowsRanksOnlyFinishedPlayers() {
+        String rows = "[" + String.join(",",
+                leaderboardRowJson(UUID.randomUUID(), "empty", "Empty", 25000, 0, 0),
+                leaderboardRowJson(USER_2, "bob", "Bob", 24000, 4800),
+                leaderboardRowJson(UUID.randomUUID(), "partial", "Partial", 22000, 4400, 4),
+                leaderboardRowJson(USER_1, "alice", "Alice", 20000, 4000)) + "]";
+        SupabaseLeaderboardRepository repository = repository(new FakeTransport(new HttpResponseData(200, rows)),
+                new InMemoryFriendshipRepository());
+        List<LeaderboardEntry> entries = repository.globalLeaderboard(DATE);
+        assertEquals(2, entries.size());
+        assertEquals("bob", entries.get(0).getUsername());
+        assertEquals(1, entries.get(0).getRank());
+        assertEquals("alice", entries.get(1).getUsername());
+        assertEquals(2, entries.get(1).getRank());
+    }
+
+    @Test
+    void friendsLeaderboardIsEmptyWhenTheOnlyMatchingResultIsUnfinished() {
+        String rows = "[" + leaderboardRowJson(USER_1, "alice", "Alice", 20000, 4000, 4) + "]";
+        SupabaseLeaderboardRepository repository = repository(new FakeTransport(new HttpResponseData(200, rows)),
+                new InMemoryFriendshipRepository());
+        assertTrue(repository.friendsLeaderboard(USER_1, DATE).isEmpty());
+    }
+
     private static String leaderboardRowJson(UUID userId, String username, String displayName,
                                              int totalScore, int roundScore) {
+        return leaderboardRowJson(userId, username, displayName, totalScore, roundScore, 5);
+    }
+
+    private static String leaderboardRowJson(UUID userId, String username, String displayName,
+                                             int totalScore, int roundScore, int roundCount) {
         UUID dailyId = UUID.randomUUID();
         StringBuilder rounds = new StringBuilder("[");
-        for (int i = 1; i <= 5; i++) {
+        for (int i = 1; i <= roundCount; i++) {
             if (i > 1) rounds.append(",");
             rounds.append("{\"round_number\":").append(i)
                     .append(",\"location_id\":\"loc_").append(i).append("\"")

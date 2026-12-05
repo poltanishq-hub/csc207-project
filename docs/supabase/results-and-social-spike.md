@@ -11,7 +11,7 @@ This migration owns:
 - `public.geochallenge_round_results`
 - `public.geochallenge_friendships`
 - `public.geochallenge_leaderboard_view`
-- Associated indexes and Row-Level Security (RLS) policies.
+- The atomic result-save function `public.geochallenge_save_result(jsonb)`, indexes, and row-level security (RLS) policies.
 
 It depends upon `public.geochallenge_profiles` (created in `docs/supabase/geochallenge_auth_spike.sql` by P3).
 
@@ -21,7 +21,7 @@ It depends upon `public.geochallenge_profiles` (created in `docs/supabase/geocha
 
 1. Log in to the shared Supabase project.
 2. Ensure `geochallenge_auth_spike.sql` has already been run.
-3. Open **SQL Editor**, create a new query named `GeoChallenge results and social`, paste the contents of [`geochallenge_results_and_social.sql`](geochallenge_results_and_social.sql), and run it.
+3. Open **SQL Editor → New query**, paste the full [results and social migration](geochallenge_results_and_social.sql) from this branch, and click **Run** once. Use the updated file even if an earlier version was applied. It replaces the leaderboard view and preserves existing rows.
 4. Verify in **Table Editor** that `geochallenge_daily_results`, `geochallenge_round_results`, and `geochallenge_friendships` appear with RLS enabled.
 
 ---
@@ -40,27 +40,29 @@ It depends upon `public.geochallenge_profiles` (created in `docs/supabase/geocha
 
 ---
 
-## 4. HTTP Spike Verification (curl)
+## 4. How a completed score reaches the leaderboard
 
-### 4.1 Save a Daily Result
-```bash
-# 1. Insert daily result
-POST $SUPABASE_URL/rest/v1/geochallenge_daily_results
-apikey: $SUPABASE_PUBLISHABLE_KEY
-Authorization: Bearer <USER_ACCESS_TOKEN>
-Content-Type: application/json
-Prefer: return=representation
+Finishing the fifth round in the app calls `POST /rest/v1/rpc/geochallenge_save_result` with a signed-in user token. The JSON body has a single `result` argument containing the result ID, player ID, Toronto challenge date, completion timestamp, total, and five numbered round records. The function saves the total and rounds together in one transaction. A missed guess is a saved round with zero points.
 
-{
-  "user_id": "<USER_UUID>",
-  "challenge_date": "2026-11-22",
-  "total_score": 21500
-}
-```
+Use the app flow below to create test scores. Inserting a daily total by itself leaves that player’s daily result incomplete and occupies their one result for that date. The leaderboard view excludes historical results with fewer than five round records.
 
-### 4.2 Query Leaderboard View
-```bash
-GET $SUPABASE_URL/rest/v1/geochallenge_leaderboard_view?challenge_date=eq.2026-11-22&order=total_score.desc,completed_at.asc
-apikey: $SUPABASE_PUBLISHABLE_KEY
-Authorization: Bearer <USER_ACCESS_TOKEN>
+## 5. Two-account acceptance check
+
+1. Run the branch containing the fix, or pull `master` after the PR merges. Complete the dashboard setup above. In IntelliJ, open the Maven project and run `ca.utoronto.csc207.geochallenge.Main` with the repository root as its working directory. Use your existing Main configuration with `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `GOOGLE_STREET_VIEW_STATIC_API_KEY`, and `GOOGLE_MAPS_JAVASCRIPT_API_KEY`.
+2. Use two test accounts, A and B, on the same Supabase project. Start with accounts who are not already friends and have not played today. To create one, choose **Create an account** on the login screen, enter a unique username, display name, email and password, then choose **Create account**. If email confirmation is enabled, confirm the email and log in. Write down both *usernames* for the friend check. Use one running app and switch accounts with **Log out**. Finish both games on the same Toronto date shown on Home. In the steps below, an already-selected leaderboard tab is disabled.
+3. **As A**, choose **Play today's challenge → Show map**, click a position, then choose **Confirm guess → Next round**. Repeat for five rounds. After the fifth guess, wait for **View final results**, open it and record A’s total. Choose **Home → Log out**.
+4. **As B**, complete all five rounds the same way and record B’s total. From the final results, choose **Leaderboard → Global**. Find both usernames with their recorded totals and five round scores. The higher total ranks first. Ties use earlier completion time, then username. Choose **Friends**. B should appear with the same score and A should be absent.
+5. **Still as B**, choose **Manage Friends**, type A’s exact username, and click **Add Friend**. Check that A appears in the list. Choose **Leaderboard → Friends**. Both A and B should now appear with their original totals. This app accepts the friendship immediately.
+6. Choose **Back to Home → Log out** and sign back in as A. Choose **View today's results** and verify A’s saved total. Open **Leaderboard → Friends** and verify that A can also see B. Choose **Manage Friends**, select B’s row and click **Remove Selected**. Return to **Leaderboard → Friends**. A should remain and B should disappear. Switch to **Global** and verify both scores are still present.
+
+### Optional database cross-check
+
+In the Supabase SQL Editor, substitute the two actual usernames and the date shown on Home. Expect two rows, five rounds each, and the same totals and order as the app’s Global board for those players.
+
+```sql
+select username, total_score, completed_at, json_array_length(round_results) as rounds
+from public.geochallenge_leaderboard_view
+where username in ('player_a', 'player_b')
+  and challenge_date = date '2026-12-04'
+order by total_score desc, completed_at asc, username asc;
 ```
