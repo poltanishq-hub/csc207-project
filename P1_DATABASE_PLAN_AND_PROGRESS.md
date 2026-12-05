@@ -88,7 +88,7 @@ As developer **P1**, the core responsibilities outlined in `geoguessr_daily_chal
 ### Phase 6: US-4 Use Cases, Presenters, Controllers & Swing UI
 
 - [x] **Subtask 6.1: Use Case Interactors & Boundaries**
-  - **Files:** `usecases/leaderboard/*` (`GetLeaderboardInteractor`, etc.), `usecases/friends/*` (`ManageFriendsInteractor`, etc.)
+  - **Files:** `use_cases/leaderboard/*` (`GetLeaderboardInteractor`, etc.), `use_cases/friends/*` (`ManageFriendsInteractor`, etc.)
   - **Status:** Completed + unit tested (`GetLeaderboardInteractorTest`, `ManageFriendsInteractorTest`)
 
 - [x] **Subtask 6.2: Interface Adapters (Controllers, Presenters, ViewModels)**

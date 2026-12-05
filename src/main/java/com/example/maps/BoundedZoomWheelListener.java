@@ -1,50 +1,66 @@
+
 package com.example.maps;
 
-import java.awt.event.MouseWheelEvent;
 import org.jxmapviewer.JXMapViewer;
 import org.jxmapviewer.input.ZoomMouseWheelListenerCenter;
 
-/** Restricts wheel zoom to the configured map zoom levels. */
-public class BoundedZoomWheelListener extends ZoomMouseWheelListenerCenter {
+import java.awt.event.MouseWheelEvent;
 
-  private final JXMapViewer mapViewer;
+public class BoundedZoomWheelListener
+        extends ZoomMouseWheelListenerCenter {
 
-  private final int maximumZoomLevel;
-  private final int minimumZoomLevel;
+    private final JXMapViewer mapViewer;
 
-  /** Creates a wheel listener with the given maximum zoom level. */
-  public BoundedZoomWheelListener(JXMapViewer mapViewer, int maximumZoomLevel) {
+    private final int maximumZoomLevel;
+    private final int minimumZoomLevel;
 
-    this(mapViewer, mapViewer.getTileFactory().getInfo().getMinimumZoomLevel(), maximumZoomLevel);
-  }
+    public BoundedZoomWheelListener(
+            JXMapViewer mapViewer,
+            int maximumZoomLevel) {
 
-  /** Creates a wheel listener with explicit zoom bounds. */
-  public BoundedZoomWheelListener(
-      JXMapViewer mapViewer, int minimumZoomLevel, int maximumZoomLevel) {
-
-    super(mapViewer);
-
-    if (minimumZoomLevel > maximumZoomLevel) {
-      throw new IllegalArgumentException("Minimum zoom cannot exceed maximum zoom.");
+        this(
+                mapViewer,
+                mapViewer.getTileFactory()
+                        .getInfo()
+                        .getMinimumZoomLevel(),
+                maximumZoomLevel
+        );
     }
 
-    this.mapViewer = mapViewer;
+    public BoundedZoomWheelListener(
+            JXMapViewer mapViewer,
+            int minimumZoomLevel,
+            int maximumZoomLevel) {
 
-    this.minimumZoomLevel = minimumZoomLevel;
+        super(mapViewer);
 
-    this.maximumZoomLevel = maximumZoomLevel;
-  }
+        if (minimumZoomLevel > maximumZoomLevel) {
+            throw new IllegalArgumentException(
+                    "Minimum zoom cannot exceed maximum zoom."
+            );
+        }
 
-  @Override
-  public void mouseWheelMoved(MouseWheelEvent event) {
+        this.mapViewer = mapViewer;
 
-    int proposedZoom = mapViewer.getZoom() + event.getWheelRotation();
+        this.minimumZoomLevel = minimumZoomLevel;
 
-    if (proposedZoom < minimumZoomLevel || proposedZoom > maximumZoomLevel) {
-
-      return;
+        this.maximumZoomLevel = maximumZoomLevel;
     }
 
-    super.mouseWheelMoved(event);
-  }
+    @Override
+    public void mouseWheelMoved(
+            MouseWheelEvent event) {
+
+        int proposedZoom =
+                mapViewer.getZoom()
+                        + event.getWheelRotation();
+
+        if (proposedZoom < minimumZoomLevel
+                || proposedZoom > maximumZoomLevel) {
+
+            return;
+        }
+
+        super.mouseWheelMoved(event);
+    }
 }
