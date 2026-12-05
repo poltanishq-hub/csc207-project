@@ -39,16 +39,16 @@ class SavedResultNavigationTest {
   private final InMemoryResultRepository results = new InMemoryResultRepository();
 
   @Test
-  void savedResultOpensWithoutLookingUpEitherGoogleKey() throws Exception {
+  void savedResultOpensWithoutInitializingMapillary() throws Exception {
     DailyResult saved = completeGame();
-    AtomicInteger keyLookups = new AtomicInteger();
+    AtomicInteger photoInitializations = new AtomicInteger();
     CompletableFuture<DailyResult> opened = new CompletableFuture<>();
     SwingUtilities.invokeAndWait(
         () ->
-            GameComposition.createWithGoogle(
+            GameComposition.createGame(
                 new DailyGameSession(player, clock, results),
-                key -> {
-                  keyLookups.incrementAndGet();
+                () -> {
+                  photoInitializations.incrementAndGet();
                   return null;
                 },
                 () -> {},
@@ -57,7 +57,7 @@ class SavedResultNavigationTest {
                   return new JPanel();
                 }));
     assertEquals(saved, opened.get(5, TimeUnit.SECONDS));
-    assertEquals(0, keyLookups.get());
+    assertEquals(0, photoInitializations.get());
   }
 
   @Test
@@ -119,9 +119,9 @@ class SavedResultNavigationTest {
     ChallengeGameView screen =
         onEdt(
             () ->
-                GameComposition.createWithGoogle(
+                GameComposition.createGame(
                     new DailyGameSession(player, clock, intermittent),
-                    key -> fail("Unexpected Google setup"),
+                    () -> fail("Unexpected photo initialization"),
                     () -> {},
                     result -> {
                       opened.complete(result);

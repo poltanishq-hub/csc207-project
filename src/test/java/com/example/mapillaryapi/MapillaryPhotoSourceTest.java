@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import ca.utoronto.csc207.geochallenge.testing.OfflineRoundMap;
 import ca.utoronto.csc207.geochallenge.usecases.challenge.ChallengeTarget;
@@ -43,7 +44,12 @@ class MapillaryPhotoSourceTest {
           paths.add(path);
           boolean thumbnail = path.startsWith("/thumb");
           boolean failed = path.equals("/thumb-failed");
-          byte[] body = thumbnail ? image : metadata.getBytes(StandardCharsets.UTF_8);
+          byte[] body =
+              thumbnail
+                  ? image
+                  : metadata
+                      .replace("{imageId}", path.substring(1))
+                      .getBytes(StandardCharsets.UTF_8);
           exchange
               .getResponseHeaders()
               .set("Content-Type", thumbnail ? "image/png" : "application/json");
@@ -66,19 +72,24 @@ class MapillaryPhotoSourceTest {
   @Test
   void usesFallbackThumbnailAndRealCaptureCoordinatesThenDropsStaleLocation() throws Exception {
     metadata =
-        "{\"data\":[{}, {\"geometry\":{\"coordinates\":[-79,43]},\"thumb_2048_url\":\""
+        "{\"id\":\"{imageId}\",\"creator\":{\"username\":\"traveler\"},"
+            + "\"geometry\":{\"coordinates\":[-79,43]},\"thumb_2048_url\":\""
             + base.resolve("thumb-failed")
             + "\",\"thumb_1024_url\":\""
             + base.resolve("thumb-ok")
-            + "\"}]}";
+            + "\"}";
     MapillaryPhotoSource source = new MapillaryPhotoSource(service);
     RoundPhotoSource.Photo photo = source.load(target);
+    assertEquals("traveler · Mapillary · CC BY-SA", photo.credit);
     assertEquals(43, photo.position.getLatitude());
     assertEquals(-79, photo.position.getLongitude());
     assertEquals(8, ImageIO.read(new ByteArrayInputStream(photo.image)).getWidth());
-    assertEquals(List.of("/images", "/thumb-failed", "/thumb-ok"), paths);
+    String originalPath = paths.get(0);
+    assertTrue(originalPath.matches("/[0-9]+"));
+    assertEquals(List.of(originalPath, "/thumb-failed", "/thumb-ok"), paths);
     metadata = "{\"data\":[]}";
     assertThrows(IOException.class, () -> source.load(target));
+    assertEquals(originalPath, paths.get(3));
     assertNull(service.getImageLocation());
   }
 

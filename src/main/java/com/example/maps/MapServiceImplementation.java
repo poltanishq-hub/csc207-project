@@ -8,6 +8,7 @@ import java.awt.Rectangle;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Point2D;
+import java.net.URI;
 import java.util.HashSet;
 import java.util.Set;
 import javax.swing.JPanel;
@@ -19,6 +20,7 @@ import org.jxmapviewer.painter.CompoundPainter;
 import org.jxmapviewer.painter.Painter;
 import org.jxmapviewer.viewer.DefaultTileFactory;
 import org.jxmapviewer.viewer.DefaultWaypoint;
+import org.jxmapviewer.viewer.DefaultWaypointRenderer;
 import org.jxmapviewer.viewer.GeoPosition;
 import org.jxmapviewer.viewer.TileFactoryInfo;
 import org.jxmapviewer.viewer.Waypoint;
@@ -47,6 +49,7 @@ public class MapServiceImplementation implements MapService {
   private DefaultWaypoint programWaypoint;
   private DefaultWaypoint correctWaypoint;
 
+  private Runnable selectionChanged = () -> {};
   private boolean userMarkerEnabled;
   private boolean userMarkerListenerInstalled;
 
@@ -62,6 +65,7 @@ public class MapServiceImplementation implements MapService {
     mapViewer = new JXMapViewer();
 
     mapViewer.setTileFactory(createTileFactory("Virtual Earth"));
+    mapViewer.setRestrictOutsidePanning(true);
 
     mapViewer.setAddressLocation(DEFAULT_POSITION);
 
@@ -83,6 +87,23 @@ public class MapServiceImplementation implements MapService {
         new BoundedZoomWheelListener(mapViewer, getMaximumAllowedZoomLevel()));
 
     waypointPainter = new WaypointPainter<>();
+    DefaultWaypointRenderer standardPin = new DefaultWaypointRenderer();
+    waypointPainter.setRenderer(
+        (graphics, viewer, waypoint) -> {
+          if (waypoint == correctWaypoint) {
+            Point2D point =
+                viewer.getTileFactory().geoToPixel(waypoint.getPosition(), viewer.getZoom());
+            int x = (int) Math.round(point.getX());
+            int y = (int) Math.round(point.getY());
+            graphics.setColor(new Color(171, 61, 30));
+            graphics.fillOval(x - 10, y - 10, 21, 21);
+            graphics.setColor(Color.WHITE);
+            graphics.drawOval(x - 9, y - 9, 18, 18);
+            graphics.fillOval(x - 3, y - 3, 7, 7);
+          } else {
+            standardPin.paintWaypoint(graphics, viewer, waypoint);
+          }
+        });
 
     waypointPainter.setWaypoints(waypoints);
 
@@ -97,6 +118,24 @@ public class MapServiceImplementation implements MapService {
     }
 
     return mapPanel;
+  }
+
+  /**
+   * Returns the initialized map widget for viewport and tile lifecycle events.
+   *
+   * @return the map widget created by loadMap
+   */
+  public JXMapViewer getViewer() {
+    return mapViewer;
+  }
+
+  /**
+   * Receives a notification after the player places or moves a marker.
+   *
+   * @param listener selection callback on the Swing event thread
+   */
+  public void onSelectionChanged(Runnable listener) {
+    selectionChanged = listener;
   }
 
   // --------------------------------------------------
@@ -144,7 +183,17 @@ public class MapServiceImplementation implements MapService {
       mode = VirtualEarthTileFactoryInfo.MAP;
     }
 
-    TileFactoryInfo info = new VirtualEarthTileFactoryInfo(mode);
+    TileFactoryInfo info =
+        new VirtualEarthTileFactoryInfo(mode) {
+          @Override
+          public String getTileUrl(int x, int y, int zoom) {
+            URI legacy = URI.create(super.getTileUrl(x, y, zoom));
+            return "https://ecn.t0.tiles.virtualearth.net"
+                + legacy.getRawPath()
+                + "?"
+                + legacy.getRawQuery();
+          }
+        };
 
     return new DefaultTileFactory(info);
   }
@@ -201,6 +250,10 @@ public class MapServiceImplementation implements MapService {
 
             GeoPosition clickedPosition = mapViewer.convertPointToGeoPosition(event.getPoint());
 
+            if (Math.abs(clickedPosition.getLongitude()) > 180
+                || Math.abs(clickedPosition.getLatitude()) > 90) {
+              return;
+            }
             // Remove the previous user marker.
             if (userWaypoint != null) {
 
@@ -218,6 +271,7 @@ public class MapServiceImplementation implements MapService {
 
             // Repaint using the updated marker set.
             updateWaypointPainter();
+            selectionChanged.run();
           }
         });
   }

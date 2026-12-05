@@ -1,17 +1,9 @@
 package ca.utoronto.csc207.geochallenge.interfaceadapters;
 
 import ca.utoronto.csc207.geochallenge.entities.GeoPoint;
-import java.net.URI;
 
 /** Presentation port for the external map used to select and reveal a round's coordinates. */
 public interface GuessMap extends AutoCloseable {
-  /**
-   * Returns the URI of the game's guess map.
-   *
-   * @return the URI to load in the map browser
-   */
-  URI page();
-
   /**
    * Clears the previous guess and prepares the map for the numbered round.
    *

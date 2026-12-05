@@ -38,6 +38,7 @@ public class MapillaryServiceImplementation {
   private final ObjectMapper objectMapper;
 
   private volatile double[] imageLocation;
+  private String photographer = "";
 
   /** Initializes the Mapillary client from its configured access token. */
   public MapillaryServiceImplementation() {
@@ -114,12 +115,13 @@ public class MapillaryServiceImplementation {
     // Do not accidentally reuse coordinates from
     // a previous successful image request.
     imageLocation = null;
+    photographer = "";
 
     String bbox = createBoundingBox(latitude, longitude);
 
     String requestUrl =
         graphEndpoint.resolve("images")
-            + "?fields=id,thumb_2048_url,thumb_1024_url,geometry,computed_geometry"
+            + "?fields=id,creator,thumb_2048_url,thumb_1024_url,geometry,computed_geometry"
             + "&bbox="
             + bbox
             + "&limit="
@@ -139,12 +141,13 @@ public class MapillaryServiceImplementation {
     String url =
         graphEndpoint.toString()
             + imageId
-            + "?fields=id,thumb_2048_url,thumb_1024_url,geometry,computed_geometry";
+            + "?fields=id,creator,thumb_2048_url,thumb_1024_url,geometry,computed_geometry";
     return loadImage(url, imageId);
   }
 
   private BufferedImage loadImage(String requestUrl, String imageId) throws Exception {
     imageLocation = null;
+    photographer = "";
     HttpRequest metadataRequest =
         HttpRequest.newBuilder()
             .uri(URI.create(requestUrl))
@@ -242,6 +245,7 @@ public class MapillaryServiceImplementation {
 
       // Coordinates are stored only after a successful download.
       imageLocation = actualLocation;
+      photographer = imageData.path("creator").path("username").asText("");
 
       return image;
     }
@@ -415,5 +419,9 @@ public class MapillaryServiceImplementation {
     }
 
     return new double[] {currentLocation[0], currentLocation[1]};
+  }
+
+  String photographer() {
+    return photographer;
   }
 }

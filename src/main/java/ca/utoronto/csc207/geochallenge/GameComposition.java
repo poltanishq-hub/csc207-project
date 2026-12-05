@@ -2,24 +2,26 @@ package ca.utoronto.csc207.geochallenge;
 
 import ca.utoronto.csc207.geochallenge.entities.DailyResult;
 import ca.utoronto.csc207.geochallenge.frameworksanddrivers.dataaccess.InMemoryResultRepository;
-import ca.utoronto.csc207.geochallenge.frameworksanddrivers.maps.BrowserGuessMap;
-import ca.utoronto.csc207.geochallenge.frameworksanddrivers.maps.StreetViewPhotoSource;
 import ca.utoronto.csc207.geochallenge.frameworksanddrivers.swing.ChallengeGameView;
+import ca.utoronto.csc207.geochallenge.frameworksanddrivers.swing.JxGuessMap;
 import ca.utoronto.csc207.geochallenge.frameworksanddrivers.views.FinalResultView;
 import ca.utoronto.csc207.geochallenge.interfaceadapters.presenters.ChallengePresenter;
 import ca.utoronto.csc207.geochallenge.interfaceadapters.viewmodels.ResultViewModel;
 import ca.utoronto.csc207.geochallenge.usecases.challenge.DailyGameSession;
 import ca.utoronto.csc207.geochallenge.usecases.challenge.GetDailyResultOutputData;
-import io.github.cdimascio.dotenv.Dotenv;
-import java.net.http.HttpClient;
+import ca.utoronto.csc207.geochallenge.usecases.challenge.RoundPhotoSource;
+import com.example.mapillaryapi.MapillaryPhotoSource;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import javax.swing.JPanel;
 
-/** Wires the two Google adapters at the edge of the application when Play is opened. */
+/**
+ * Wires the Mapillary and JXMapViewer adapters at the edge of the application when Play is opened.
+ */
 public final class GameComposition {
   private GameComposition() {}
 
@@ -33,9 +35,8 @@ public final class GameComposition {
    */
   public static ChallengeGameView create(
       DailyGameSession session, Runnable home, Consumer<LocalDate> leaderboard) {
-    Dotenv settings = Dotenv.configure().ignoreIfMissing().load();
-    return createWithGoogle(
-        session, settings::get, home, result -> resultView(result, home, leaderboard));
+    return createGame(
+        session, MapillaryPhotoSource::new, home, result -> resultView(result, home, leaderboard));
   }
 
   /**
@@ -84,29 +85,11 @@ public final class GameComposition {
     return view;
   }
 
-  static ChallengeGameView createWithGoogle(
+  static ChallengeGameView createGame(
       DailyGameSession session,
-      Function<String, String> settings,
+      Supplier<RoundPhotoSource> photos,
       Runnable home,
       Function<DailyResult, JPanel> resultScreen) {
-    return new ChallengeGameView(
-        session,
-        () ->
-            new StreetViewPhotoSource(
-                HttpClient.newHttpClient(),
-                required(settings, "GOOGLE_STREET_VIEW_STATIC_API_KEY")),
-        changed ->
-            new BrowserGuessMap(required(settings, "GOOGLE_MAPS_JAVASCRIPT_API_KEY"), changed),
-        home,
-        resultScreen);
-  }
-
-  private static String required(Function<String, String> settings, String name) {
-    String value = settings.apply(name);
-    if (value == null || value.isBlank()) {
-      throw new IllegalStateException(
-          "Set " + name + " in the run configuration or .env and restart.");
-    }
-    return value.trim();
+    return new ChallengeGameView(session, photos, JxGuessMap::new, home, resultScreen);
   }
 }

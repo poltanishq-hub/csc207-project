@@ -29,20 +29,17 @@ mvn clean      # remove generated build output
 ## Run the desktop application
 
 In IntelliJ, open the project folder, load the Maven project, and run `Main.java`.
-Use the repository root as the working directory. Set the Supabase variables in the
-IntelliJ run configuration. Under **Run → Edit Configurations → Main → Environment
-variables**, also set the two Google keys from `.env.example`. For the Google keys
-you can alternatively use a local, git-ignored `.env`.
+Use the repository root as the working directory. Set `SUPABASE_URL`,
+`SUPABASE_PUBLISHABLE_KEY`, and `MAPILLARY_ACCESS_TOKEN` in **Run → Edit
+Configurations → Main → Environment variables** or the project’s git-ignored `.env`.
+Use a Mapillary client access token for the photo lookup.
 
 ### Play the daily challenge
 
-1. Enable **Street View Static API** and **Maps JavaScript API** in your billing-enabled Google Cloud project.
-2. Restrict `GOOGLE_STREET_VIEW_STATIC_API_KEY` to Street View Static API and the public IP addresses of the computers/networks used for the demo. Restrict `GOOGLE_MAPS_JAVASCRIPT_API_KEY` to Maps JavaScript API and allow the website `http://localhost:8080/*`.
-3. Run `ca.utoronto.csc207.geochallenge.Main`, sign in and click **Play today's challenge**. Leave local TCP port 8080 available. The embedded map uses this loopback address internally.
-4. Study the Street View photo in Swing. Click **Show map** to place or move the marker inside the game window. Use **Show photo** to revisit the clue, then **Confirm guess** to reveal the answer on the map. Each round has a two-minute timer. An unanswered timeout earns zero.
-5. Complete round five and open **View final results**. Returning to Play on the same Toronto date opens the saved result. A failed image load retries the same target, and a failed save can be retried in the same session.
-
-`GameComposition` selects the Google adapters. The optional `MapillaryPhotoSource` implements the same photo interface and uses `MAPILLARY_ACCESS_TOKEN` when constructed. A game never switches providers mid-round.
+1. Run `ca.utoronto.csc207.geochallenge.Main`, sign in and click **Play today's challenge**.
+2. Study the Mapillary photo. Click **Show map** to place or move your guess on the JXMapViewer map inside the game window. **Show photo** returns to the clue. Choose **Confirm guess** to see the actual capture location and the round score.
+3. Each round has a two-minute timer. A timeout without a marker earns zero. If the map tiles fail, use **Retry map** to resume the same round. Each daily target has a fixed Mapillary image ID, so every player and retry gets the same photo.
+4. After round five, choose **View final results**. Returning to Play on the same Toronto date opens the saved result.
 
 ## Architecture guidelines
 
