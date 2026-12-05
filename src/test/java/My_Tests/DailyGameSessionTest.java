@@ -2,8 +2,9 @@ package My_Tests;
 
 import ca.utoronto.csc207.geochallenge.entities.DailyResult;
 import ca.utoronto.csc207.geochallenge.frameworks_and_drivers.data_access.InMemoryResultRepository;
-import com.example.gameround.DailyGameSession;
-import com.example.gameround.DailyTargets;
+import ca.utoronto.csc207.geochallenge.use_cases.challenge.DailyGameSession;
+import ca.utoronto.csc207.geochallenge.entities.GeoPoint;
+import ca.utoronto.csc207.geochallenge.use_cases.challenge.ChallengeTarget;
 import org.junit.jupiter.api.Test;
 import java.time.Clock;
 import java.time.Instant;
@@ -19,35 +20,34 @@ class DailyGameSessionTest {
 
     @Test
     void differentPlayersAndRetriesResolveTheSameFiveDailyImageIds() {
-        DailyGameSession first = new DailyGameSession(UUID.randomUUID(), clock);
-        DailyGameSession second = new DailyGameSession(UUID.randomUUID(), clock);
-        assertEquals(5, new HashSet<>(DailyTargets.forDate(dateInToronto)).size());
-        assertNotEquals(DailyTargets.forDate(dateInToronto), DailyTargets.forDate(dateInToronto.plusDays(1)));
+        DailyGameSession first = new DailyGameSession(UUID.randomUUID(), clock, new InMemoryResultRepository());
+        DailyGameSession second = new DailyGameSession(UUID.randomUUID(), clock, new InMemoryResultRepository());
+        assertEquals(5, new HashSet<>(ChallengeTarget.forDate(dateInToronto)).size());
+        assertNotEquals(ChallengeTarget.forDate(dateInToronto), ChallengeTarget.forDate(dateInToronto.plusDays(1)));
         for (int i = 5; i >= 1; i--) {
             assertEquals(first.target(i), second.target(i));
-            assertEquals(DailyTargets.forDate(dateInToronto).get(i - 1), first.target(i));
+            assertEquals(ChallengeTarget.forDate(dateInToronto).get(i - 1), first.target(i));
         }
     }
 
     @Test
     void persistsTheFinishedGameWithItsOriginalDayPlayerTargetsAndMissedRound() {
         UUID player = UUID.randomUUID();
-        DailyGameSession session = new DailyGameSession(player, clock);
         InMemoryResultRepository repo = new InMemoryResultRepository();
-        assertThrows(IllegalStateException.class, () -> session.save(repo));
-        double[] target = {20, 30};
-        for (int i = 1; i <= 4; i++) session.record(i, target, target, 5000);
-        session.record(5, null, target, 0);
-        session.save(repo);
+        DailyGameSession session = new DailyGameSession(player, clock, repo);
+        assertThrows(IllegalStateException.class, session::save);
+        GeoPoint target = new GeoPoint(20, 30);
+        for (int i = 1; i <= 4; i++) session.finishRound(i, target, target);
+        session.finishRound(5, null, target);
+        session.save();
 
         DailyResult saved = repo.resultFor(player, dateInToronto).orElseThrow();
         assertEquals(20000, saved.getTotalScore());
-        assertEquals(session.target(5), saved.getRoundResults().get(4).getLocationId());
+        assertEquals(session.target(5).id, saved.getRoundResults().get(4).getLocationId());
         assertNull(saved.getRoundResults().get(4).getGuess());
         assertEquals(20, saved.getRoundResults().get(0).getGuess().getLatitude());
         assertEquals(0, saved.getRoundResults().get(0).getDistanceKm());
-        InMemoryResultRepository retry = new InMemoryResultRepository();
-        session.save(retry);
-        assertEquals(saved.getId(), retry.resultFor(player, dateInToronto).orElseThrow().getId());
+        assertEquals(saved.getId(), session.save().getId());
+        assertThrows(IllegalStateException.class, () -> session.finishRound(6, target, target));
     }
 }

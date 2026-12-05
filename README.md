@@ -29,13 +29,20 @@ mvn clean      # remove generated build output
 ## Run the desktop application
 
 In IntelliJ, open the project folder, load the Maven project, and run `Main.java`.
-Alternatively, after compiling, run:
+Use the repository root as the working directory. Set the Supabase variables in the
+IntelliJ run configuration. Under **Run → Edit Configurations → Main → Environment
+variables**, also set the two Google keys from `.env.example`. For the Google keys
+you can alternatively use a local, git-ignored `.env`.
 
-```bash
-java -cp target/classes ca.utoronto.csc207.geochallenge.Main
-```
+### Play the daily challenge
 
-The initial window is only a working scaffold. Add gameplay through use cases and keep scoring/domain rules out of Swing classes.
+1. Enable **Street View Static API** and **Maps JavaScript API** in your billing-enabled Google Cloud project.
+2. Restrict `GOOGLE_STREET_VIEW_STATIC_API_KEY` to Street View Static API and the public IP addresses of the computers/networks used for the demo. Restrict `GOOGLE_MAPS_JAVASCRIPT_API_KEY` to Maps JavaScript API and allow the website `http://localhost:8080/*`.
+3. Run `ca.utoronto.csc207.geochallenge.Main`, sign in and click **Play today's challenge**. Leave local TCP port 8080 available. The game starts a loopback-only listener on the player's computer.
+4. Study the Street View photo in Swing. Click **Open guess map**, place or move the marker in your browser, then switch back to Swing and click **Confirm guess**. The same browser tab follows all five rounds and reveals both markers after each guess. Each round has a two-minute timer. An unanswered timeout earns zero.
+5. Complete round five and open **View final results**. Returning to Play on the same Toronto date opens the saved result. A failed image load retries the same target, and a failed save can be retried in the same session.
+
+`GameComposition` selects the Google adapters. The optional `MapillaryPhotoSource` implements the same photo interface and uses `MAPILLARY_ACCESS_TOKEN` when constructed. A game never switches providers mid-round.
 
 ## Architecture guidelines
 
@@ -63,4 +70,4 @@ Never commit API keys, database passwords, or service-role credentials. Put loca
 
 ### Database setup for daily scores
 
-Apply [the results and social migration](docs/supabase/geochallenge_results_and_social.sql) after the profile schema and before running the updated client. Existing installations should reapply the migration to install the atomic score-saving function and support rounds that expired without a guess. The game uses `MAPILLARY_ACCESS_TOKEN` to fetch the five images assigned to the Toronto challenge date.
+Apply [the results and social migration](docs/supabase/geochallenge_results_and_social.sql) after the profile schema and before running the updated client. Existing installations should reapply the migration to install the atomic score-saving function and support rounds that expired without a guess.

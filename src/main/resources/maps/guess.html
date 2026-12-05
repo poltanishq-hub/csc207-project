@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GeoChallenge · Guess map</title>
+  <style>
+    body { margin: 0; font: 1rem system-ui, sans-serif; color: #172f42; display: flex; flex-direction: column; height: 100vh; }
+    header { padding: .85rem 1.2rem; } #map { flex: 1; }
+  </style>
+</head>
+<body>
+<header><strong id="round">GeoChallenge</strong> · <span id="status" role="status">Loading Google Maps…</span></header>
+<div id="map" aria-label="Guess map"></div>
+<script>
+const statusLine = document.getElementById('status');
+let mapFailed = false;
+function mapError() {
+  mapFailed = true;
+  statusLine.textContent = 'Google Maps could not load. Check your connection and the Maps JavaScript key’s localhost restriction, then reload.';
+}
+window.gm_authFailure = mapError;
+async function initMap() {
+  const {Map} = await google.maps.importLibrary('maps');
+  const {AdvancedMarkerElement} = await google.maps.importLibrary('marker');
+  const world = {lat: 15, lng: 0};
+  const map = new Map(document.getElementById('map'), {
+    center: world, zoom: 2, mapId: 'DEMO_MAP_ID', streetViewControl: false, clickableIcons: false
+  });
+  const marker = new AdvancedMarkerElement({title: 'Your guess'});
+  const target = new AdvancedMarkerElement({title: 'Actual location'});
+  const pin = document.createElement('span');
+  pin.textContent = '★';
+  pin.style.cssText = 'background:white;border:2px solid #18543c;color:#18543c;border-radius:50%;padding:4px;font-size:20px';
+  target.append(pin);
+  let round = 0;
+  let locked = false;
+  let writing = false;
+  function position(point) {
+    return {lat: point.latitude, lng: point.longitude};
+  }
+  async function refresh() {
+    const response = await fetch('state');
+    if (!response.ok) throw new Error();
+    const state = await response.json();
+    if (mapFailed) return;
+    if (state.round !== round) {
+      map.setCenter(world);
+      map.setZoom(2);
+    }
+    const firstReveal = state.target && (!locked || state.round !== round);
+    round = state.round;
+    locked = Boolean(state.target);
+    marker.map = state.guess ? map : null;
+    if (state.guess) marker.position = position(state.guess);
+    target.map = locked ? map : null;
+    if (locked) target.position = position(state.target);
+    if (firstReveal) {
+      const bounds = new google.maps.LatLngBounds();
+      bounds.extend(position(state.target));
+      if (state.guess) bounds.extend(position(state.guess));
+      map.fitBounds(bounds, 70);
+    }
+    document.getElementById('round').textContent = 'Round ' + round + ' of 5';
+    statusLine.textContent = locked ? '★ marks the answer. Continue in GeoChallenge.'
+      : state.guess ? 'Marker placed. Click to move it, or confirm your guess in GeoChallenge.'
+      : 'Click the map to place your guess.';
+  }
+  map.addListener('click', async event => {
+    if (locked || writing || !round || !event.latLng) return;
+    writing = true;
+    try {
+      const response = await fetch('guess', {method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({round, lat: event.latLng.lat(), lng: event.latLng.lng()})});
+      if (!response.ok && response.status !== 409) throw new Error();
+      await refresh();
+    } catch {
+      statusLine.textContent = 'Could not send this guess. Return to GeoChallenge and reopen the map.';
+    } finally { writing = false; }
+  });
+  async function poll() {
+    try {
+      if (mapFailed) return;
+      if (!writing) await refresh();
+      setTimeout(poll, 800);
+    } catch {
+      statusLine.textContent = 'This map session is closed. Open the map from the current game.';
+    }
+  }
+  poll();
+}
+</script>
+<script async src="https://maps.googleapis.com/maps/api/js?key=BROWSER_API_KEY&amp;loading=async&amp;callback=initMap&amp;v=weekly" onerror="mapError()"></script>
+</body>
+</html>

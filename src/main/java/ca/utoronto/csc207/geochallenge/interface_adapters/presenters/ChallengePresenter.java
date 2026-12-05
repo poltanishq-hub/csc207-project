@@ -4,6 +4,7 @@ import ca.utoronto.csc207.geochallenge.entities.RoundResult;
 import ca.utoronto.csc207.geochallenge.interface_adapters.view_models.ResultViewModel;
 import ca.utoronto.csc207.geochallenge.use_cases.challenge.GetDailyResultOutputBoundary;
 import ca.utoronto.csc207.geochallenge.use_cases.challenge.GetDailyResultOutputData;
+import ca.utoronto.csc207.geochallenge.use_cases.challenge.ChallengeTarget;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -56,12 +57,9 @@ public class ChallengePresenter implements GetDailyResultOutputBoundary {
     private ResultViewModel.RoundRow makeRow(RoundResult round) {
         int roundNumber = round.getRoundNumber();
 
-        // TODO: the target's name lives on Location, not RoundResult.
-        // For now we show the location ID. Replace this once the team decides
-        // how to look up a name from the ID.
-        String targetName = String.valueOf(round.getLocationId());
+        String targetName = ChallengeTarget.displayName(round.getLocationId());
         String guess = round.getGuess() == null ? "No guess" : String.format("%.2f, %.2f", round.getGuess().getLatitude(), round.getGuess().getLongitude());
-        String distance = round.getGuess() == null ? "—" : String.format("%,.0f kilo meters", round.getDistanceKm());
+        String distance = round.getGuess() == null ? "—" : String.format("%,.0f km", round.getDistanceKm());
         String points = String.format("%,d", round.getScore());
 
         return new ResultViewModel.RoundRow(roundNumber, targetName, guess, distance, points);

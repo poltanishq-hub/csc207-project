@@ -1,0 +1,253 @@
+package ca.utoronto.csc207.geochallenge.frameworks_and_drivers.swing;
+
+import ca.utoronto.csc207.geochallenge.entities.DailyResult;
+import ca.utoronto.csc207.geochallenge.entities.GeoPoint;
+import ca.utoronto.csc207.geochallenge.entities.RoundResult;
+import ca.utoronto.csc207.geochallenge.interface_adapters.GuessMap;
+import ca.utoronto.csc207.geochallenge.use_cases.challenge.ChallengeTarget;
+import ca.utoronto.csc207.geochallenge.use_cases.challenge.DailyGameSession;
+import ca.utoronto.csc207.geochallenge.use_cases.challenge.RoundPhotoSource;
+import com.example.swing.Timer_in_Swing;
+
+import javax.imageio.ImageIO;
+import javax.swing.*;
+import java.awt.*;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.function.Consumer;
+import java.util.function.Function;
+
+/** Displays one game on the EDT. Network I/O runs in cancellable background workers. */
+public final class ChallengeGameView extends JPanel {
+    @FunctionalInterface
+    public interface MapFactory {
+        GuessMap open(Runnable selectionChanged) throws IOException;
+    }
+
+    private final DailyGameSession session;
+    private final RoundPhotoSource photos;
+    private final MapFactory maps;
+    private final Runnable home;
+    private final Function<DailyResult, JPanel> resultScreen;
+    private final JLabel heading = new JLabel();
+    private final JLabel message = new JLabel();
+    private final PhotoPanel photo = new PhotoPanel();
+    private final JButton openMap = new JButton("Open guess map");
+    private final JButton action = new JButton();
+    private final JButton leave = new JButton("Return home");
+    private final Timer_in_Swing timer = new Timer_in_Swing(120);
+    private GuessMap map;
+    private SwingWorker<?, ?> worker;
+    private boolean closed;
+    private int round = 1;
+    private GeoPoint actual;
+    private Runnable primary;
+
+    public ChallengeGameView(DailyGameSession session, RoundPhotoSource photos, MapFactory maps,
+                             Runnable home, Function<DailyResult, JPanel> resultScreen) {
+        super(new BorderLayout(10, 10));
+        this.session = session;
+        this.photos = photos;
+        this.maps = maps;
+        this.home = home;
+        this.resultScreen = resultScreen;
+        setPreferredSize(new Dimension(900, 620));
+        setBorder(BorderFactory.createEmptyBorder(12, 18, 12, 18));
+        JPanel top = new JPanel(new BorderLayout());
+        top.add(heading, BorderLayout.WEST);
+        top.add(timer.getTimerLabel(), BorderLayout.EAST);
+        JPanel bottom = new JPanel(new BorderLayout());
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        buttons.add(openMap);
+        buttons.add(action);
+        buttons.add(leave);
+        bottom.add(message, BorderLayout.NORTH);
+        bottom.add(buttons, BorderLayout.SOUTH);
+        add(top, BorderLayout.NORTH);
+        add(photo, BorderLayout.CENTER);
+        add(bottom, BorderLayout.SOUTH);
+        openMap.addActionListener(e -> browse());
+        action.addActionListener(e -> { if (primary != null) primary.run(); });
+        leave.addActionListener(e -> returnHome());
+        timer.setTimeUpAction(this::finishRound);
+        openMap.setEnabled(false);
+        checkSavedGame();
+    }
+
+    private void checkSavedGame() {
+        heading.setText("Today's challenge");
+        message.setText("Checking your daily result…");
+        primary("Loading…", null);
+        background(session::savedResult, saved -> saved.ifPresentOrElse(this::summary, this::startMap),
+                () -> retry("Could not check today's result. Check your connection.", this::checkSavedGame));
+    }
+
+    private void startMap() {
+        try {
+            map = maps.open(() -> SwingUtilities.invokeLater(() -> {
+                if (!closed && timer.isRunning() && map.guess() != null) {
+                    primary("Confirm guess", this::finishRound);
+                    GeoPoint guess = map.guess();
+                    message.setText(String.format("Selected %.3f°, %.3f°. Confirm here or move the marker on the map.",
+                            guess.getLatitude(), guess.getLongitude()));
+                }
+            }));
+            loadRound();
+        } catch (IOException unavailable) {
+            retry("Could not open the local guess map. Check that port 8080 is available.", this::startMap);
+        }
+    }
+
+    private void loadRound() {
+        ChallengeTarget target = session.target(round);
+        heading.setText("Round " + round + " of 5");
+        message.setText("Loading the round photo…");
+        primary("Loading…", null);
+        openMap.setEnabled(false);
+        photo.showImage(null);
+        background(() -> {
+            RoundPhotoSource.Photo loaded = photos.load(target);
+            BufferedImage image = ImageIO.read(new ByteArrayInputStream(loaded.image));
+            if (image == null) throw new IOException("Unreadable round image.");
+            return new LoadedPhoto(image, loaded.position);
+        }, loaded -> {
+            actual = loaded.position;
+            photo.showImage(loaded.image);
+            map.startRound(round);
+            openMap.setEnabled(true);
+            message.setText("Study the photo, then open the guess map in your browser.");
+            primary("Confirm guess", null);
+            timer.reset(120);
+            timer.start();
+        }, () -> retry("Photo unavailable. Check your connection, Street View key and IP restriction.",
+                this::loadRound));
+    }
+
+    private void browse() {
+        try {
+            Desktop.getDesktop().browse(map.page());
+        } catch (IOException | UnsupportedOperationException | SecurityException unavailable) {
+            JTextField address = new JTextField(map.page().toString());
+            address.setEditable(false);
+            JOptionPane.showMessageDialog(this, address, "Copy this address into your browser", JOptionPane.INFORMATION_MESSAGE);
+        }
+    }
+
+    private void finishRound() {
+        timer.stop();
+        GeoPoint guess = map.reveal(actual);
+        RoundResult result = session.finishRound(round, guess, actual);
+        String distance = guess == null ? "No guess" : String.format("%,.1f km away", result.getDistanceKm());
+        message.setText(String.format("%s — %s · %,d points. Open the map to see the answer.",
+                session.target(round).name, distance, result.getScore()));
+        if (round == 5) {
+            save();
+        } else {
+            primary("Next round", () -> {
+                round++;
+                loadRound();
+            });
+        }
+    }
+
+    private void save() {
+        primary("Saving score…", null);
+        leave.setEnabled(false);
+        background(session::save, result -> {
+            leave.setEnabled(true);
+            primary("View final results", () -> summary(result));
+        }, () -> {
+            leave.setEnabled(true);
+            retry("Your score could not be saved. Retry before leaving.", this::save);
+        });
+    }
+
+    private void summary(DailyResult result) {
+        closeResources();
+        removeAll();
+        add(resultScreen.apply(result), BorderLayout.CENTER);
+        revalidate();
+        repaint();
+    }
+
+    private void primary(String label, Runnable handler) {
+        primary = handler;
+        action.setText(label);
+        action.setEnabled(handler != null);
+    }
+
+    private void retry(String explanation, Runnable retry) {
+        message.setText(explanation);
+        primary("Retry", retry);
+    }
+
+    private <T> void background(Callable<T> task, Consumer<T> success, Runnable failure) {
+        SwingWorker<T, Void> next = new SwingWorker<>() {
+            protected T doInBackground() throws Exception {
+                return task.call();
+            }
+
+            protected void done() {
+                if (closed || isCancelled()) return;
+                try {
+                    success.accept(get());
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    failure.run();
+                } catch (ExecutionException failed) {
+                    failure.run();
+                }
+            }
+        };
+        worker = next;
+        next.execute();
+    }
+
+    private void returnHome() {
+        closed = true;
+        if (worker != null) worker.cancel(true);
+        closeResources();
+        home.run();
+    }
+
+    private void closeResources() {
+        timer.stop();
+        if (map != null) {
+            map.close();
+            map = null;
+        }
+    }
+
+    private static final class LoadedPhoto {
+        final BufferedImage image;
+        final GeoPoint position;
+
+        LoadedPhoto(BufferedImage image, GeoPoint position) {
+            this.image = image;
+            this.position = position;
+        }
+    }
+
+    private static final class PhotoPanel extends JPanel {
+        private BufferedImage image;
+
+        void showImage(BufferedImage next) {
+            image = next;
+            repaint();
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            super.paintComponent(g);
+            if (image == null) return;
+            double scale = Math.min(1, Math.min((double) getWidth() / image.getWidth(),
+                    (double) getHeight() / image.getHeight()));
+            int w = (int) (image.getWidth() * scale);
+            int h = (int) (image.getHeight() * scale);
+            g.drawImage(image, (getWidth() - w) / 2, (getHeight() - h) / 2, w, h, null);
+        }
+    }
+}

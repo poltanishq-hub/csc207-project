@@ -151,8 +151,6 @@ public class MapillaryServiceImplementation {
                         .GET()
                         .build();
 
-        // A timeout here is propagated to Game_Screen.
-        // Game_Screen catches it and tries the next location.
         HttpResponse<String> metadataResponse =
                 httpClient.send(
                         metadataRequest,

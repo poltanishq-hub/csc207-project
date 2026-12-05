@@ -23,4 +23,13 @@ public final class GeoPoint {
     public double getLongitude() {
         return longitude;
     }
+
+    /** Great-circle distance in kilometres using the Haversine formula. */
+    public double distanceTo(GeoPoint other) {
+        double halfLat = Math.toRadians(other.latitude - latitude) / 2;
+        double halfLon = Math.toRadians(other.longitude - longitude) / 2;
+        double a = Math.pow(Math.sin(halfLat), 2) + Math.cos(Math.toRadians(latitude))
+                * Math.cos(Math.toRadians(other.latitude)) * Math.pow(Math.sin(halfLon), 2);
+        return 6371.0 * 2 * Math.asin(Math.sqrt(Math.min(1.0, a)));
+    }
 }
