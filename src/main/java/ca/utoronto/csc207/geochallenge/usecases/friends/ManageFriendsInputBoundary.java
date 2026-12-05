@@ -19,6 +19,22 @@ public interface ManageFriendsInputBoundary {
   void addFriend(AddFriendInputData inputData);
 
   /**
+   * Accepts a pending request addressed to this player.
+   *
+   * @param userId current player
+   * @param requestId ID of the pending request
+   */
+  void acceptRequest(UUID userId, UUID requestId);
+
+  /**
+   * Rejects an incoming request or cancels an outgoing one.
+   *
+   * @param userId current player
+   * @param requestId ID of the pending request
+   */
+  void dismissRequest(UUID userId, UUID requestId);
+
+  /**
    * Removes an accepted friend from the player's list.
    *
    * @param inputData IDs of the two players whose connection will be removed

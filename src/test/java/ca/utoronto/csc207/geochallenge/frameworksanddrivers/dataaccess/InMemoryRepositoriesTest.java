@@ -133,7 +133,6 @@ class InMemoryRepositoriesTest {
     leaderboardRepository.registerProfile(profileStranger);
     friendshipRepository.registerProfile(profileFriend);
 
-    // Add friend
     friendshipRepository.addFriend(userMe, "friend");
 
     leaderboardRepository.addResult(
@@ -143,6 +142,11 @@ class InMemoryRepositoriesTest {
     leaderboardRepository.addResult(
         new DailyResult(null, userStranger, date, createFiveRounds(5000), 25000, Instant.now()));
 
+    List<LeaderboardEntry> pendingBoard = leaderboardRepository.friendsLeaderboard(userMe, date);
+    assertEquals(1, pendingBoard.size());
+    assertEquals("me", pendingBoard.get(0).getUsername());
+    UUID requestId = friendshipRepository.listFor(userMe).getRequests().get(0).getId();
+    friendshipRepository.acceptRequest(userFriend, requestId);
     List<LeaderboardEntry> friendsBoard = leaderboardRepository.friendsLeaderboard(userMe, date);
 
     assertEquals(2, friendsBoard.size());

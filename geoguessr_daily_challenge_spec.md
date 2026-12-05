@@ -21,7 +21,7 @@ The initial version should prioritize a complete, reliable end-to-end flow over 
 4. Per-round reveal: actual location, distance from the guess, score, and **Next round**.
 5. Final summary: total score out of 25,000 and five-row round breakdown.
 6. Global leaderboard and a friends-only leaderboard.
-7. Basic friend management: find a player by username, add/remove a friend (or use friend requests if the team has time).
+7. Basic friend management: send a request by username, accept or dismiss pending requests, and remove accepted friends.
 8. Persistent accounts, friend relationships, and daily results through an external API/database.
 9. Unit tests for game rules and repository-independent use cases.
 
@@ -86,7 +86,7 @@ The final summary shows:
 - The friends leaderboard shows results for accepted friends and the current player for that date.
 - Rows display rank, username/display name, total score, and completion time (if available).
 - Ties use a documented deterministic rule, e.g. earlier completion time ranks first; if tied again, username alphabetically.
-- A player can search by exact username and add/remove a friend. If implementing requests, show pending/accepted states and allow acceptance/rejection.
+- A player can send a request by exact username. In the Friends screen, pending requests appear above accepted friends. The recipient can accept or reject a request, and the sender can cancel it. Changes are reflected for both players.
 - Empty states are explicit (e.g. “No friends have completed today's challenge yet”).
 
 ### FR-6 — Failure states

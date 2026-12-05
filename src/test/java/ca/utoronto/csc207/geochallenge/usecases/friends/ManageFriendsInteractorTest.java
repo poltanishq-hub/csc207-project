@@ -1,6 +1,7 @@
 package ca.utoronto.csc207.geochallenge.usecases.friends;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -35,12 +36,47 @@ class ManageFriendsInteractorTest {
 
     assertNull(presenter.error);
     assertNotNull(presenter.outputData);
-    assertEquals(1, presenter.outputData.getFriends().size());
+    assertTrue(presenter.outputData.getFriends().isEmpty());
+    FriendsList.Request outgoing = presenter.outputData.getRequests().get(0);
+    assertEquals("alice", outgoing.getOtherPlayer().getUsername());
+    assertFalse(outgoing.isIncoming());
+
+    interactor.loadFriends(aliceId);
+    FriendsList.Request incoming = presenter.outputData.getRequests().get(0);
+    assertEquals(outgoing.getId(), incoming.getId());
+    assertTrue(incoming.isIncoming());
+    interactor.acceptRequest(meId, incoming.getId());
+    assertTrue(presenter.outputData.getFriends().isEmpty());
+    interactor.acceptRequest(aliceId, incoming.getId());
+    assertEquals("me", presenter.outputData.getFriends().get(0).getUsername());
+    interactor.loadFriends(meId);
     assertEquals("alice", presenter.outputData.getFriends().get(0).getUsername());
+    assertTrue(presenter.outputData.getRequests().isEmpty());
 
     interactor.removeFriend(new RemoveFriendInputData(meId, aliceId));
 
     assertNull(presenter.error);
+    assertTrue(presenter.outputData.getFriends().isEmpty());
+  }
+
+  @Test
+  void eitherPlayerCanDismissAndOldButtonsCannotAffectLaterRequests() {
+    interactor.addFriend(new AddFriendInputData(meId, "alice"));
+    UUID first = presenter.outputData.getRequests().get(0).getId();
+    interactor.addFriend(new AddFriendInputData(aliceId, "me"));
+    assertEquals(first, presenter.outputData.getRequests().get(0).getId());
+    interactor.dismissRequest(UUID.randomUUID(), first);
+    interactor.dismissRequest(meId, first);
+    interactor.loadFriends(aliceId);
+    assertTrue(presenter.outputData.getRequests().isEmpty());
+
+    interactor.addFriend(new AddFriendInputData(meId, "alice"));
+    UUID second = presenter.outputData.getRequests().get(0).getId();
+    interactor.acceptRequest(aliceId, first);
+    assertEquals(second, presenter.outputData.getRequests().get(0).getId());
+    interactor.dismissRequest(aliceId, second);
+    interactor.loadFriends(meId);
+    assertTrue(presenter.outputData.getRequests().isEmpty());
     assertTrue(presenter.outputData.getFriends().isEmpty());
   }
 
@@ -64,7 +100,9 @@ class ManageFriendsInteractorTest {
     interactor.addFriend(new AddFriendInputData(meId, "alice"));
     interactor.addFriend(new AddFriendInputData(meId, "alice"));
 
-    assertEquals("You are already friends with \"alice\".", presenter.error);
+    assertEquals(
+        "A request or friendship already exists with \"alice\".",
+        presenter.outputData.getStatusMessage());
   }
 
   @Test

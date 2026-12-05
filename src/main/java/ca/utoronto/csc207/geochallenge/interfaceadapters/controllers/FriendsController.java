@@ -40,6 +40,26 @@ public final class FriendsController {
   }
 
   /**
+   * Accepts a pending request addressed to this player.
+   *
+   * @param userId current player
+   * @param requestId ID of the pending request
+   */
+  public void acceptRequest(UUID userId, UUID requestId) {
+    manageFriendsUseCase.acceptRequest(userId, requestId);
+  }
+
+  /**
+   * Rejects an incoming request or cancels an outgoing one.
+   *
+   * @param userId current player
+   * @param requestId ID of the pending request
+   */
+  public void dismissRequest(UUID userId, UUID requestId) {
+    manageFriendsUseCase.dismissRequest(userId, requestId);
+  }
+
+  /**
    * Removes the accepted friendship between the two players.
    *
    * @param userId ID of the player whose data is being accessed

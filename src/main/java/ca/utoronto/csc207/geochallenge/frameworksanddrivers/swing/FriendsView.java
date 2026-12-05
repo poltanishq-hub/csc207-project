@@ -7,10 +7,15 @@ import ca.utoronto.csc207.geochallenge.interfaceadapters.navigation.AppScreen;
 import ca.utoronto.csc207.geochallenge.interfaceadapters.viewmodels.FriendsViewModel;
 import ca.utoronto.csc207.geochallenge.interfaceadapters.viewmodels.FriendsViewModel.FriendRow;
 import ca.utoronto.csc207.geochallenge.usecases.auth.UserSession;
+import ca.utoronto.csc207.geochallenge.usecases.friends.FriendsList;
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.GridLayout;
+import java.awt.event.HierarchyEvent;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -23,8 +28,10 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingConstants;
-import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
+import javax.swing.Timer;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableModel;
 
 /** Swing panel for searching by exact username, adding friends, and removing friends. */
@@ -57,6 +64,17 @@ public final class FriendsView extends JPanel {
 
   /** Displays the current rows and tracks the player's selection. */
   private final JTable table;
+
+  private final JPanel requestRows = new JPanel(new GridLayout(0, 1));
+  private final JScrollPane requestPane = new JScrollPane(requestRows);
+  private final Timer poll = new Timer(5000, e -> refresh(true));
+  private List<FriendRow> displayed = List.of();
+  private List<FriendsList.Request> displayedRequests = List.of();
+  private UUID displayedUser;
+  private final List<JButton> requestButtons = new ArrayList<>();
+  private boolean busy;
+  private boolean polling;
+  private Runnable afterPoll;
 
   /** Displays feedback about the current operation. */
   private final JLabel messageLabel = new JLabel(" ");
@@ -103,7 +121,16 @@ public final class FriendsView extends JPanel {
 
     buildLayout();
     bindActions();
-    this.viewModel.addPropertyChangeListener(event -> refreshFromViewModel());
+    addHierarchyListener(
+        event -> {
+          if ((event.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0) {
+            if (isShowing()) {
+              poll.start();
+            } else {
+              poll.stop();
+            }
+          }
+        });
   }
 
   private void buildLayout() {
@@ -125,6 +152,8 @@ public final class FriendsView extends JPanel {
     table.setRowHeight(24);
 
     JPanel centerPanel = new JPanel(new BorderLayout(6, 6));
+    requestPane.setVisible(false);
+    centerPanel.add(requestPane, BorderLayout.NORTH);
     centerPanel.add(new JScrollPane(table), BorderLayout.CENTER);
     centerPanel.add(messageLabel, BorderLayout.SOUTH);
     add(centerPanel, BorderLayout.CENTER);
@@ -142,6 +171,25 @@ public final class FriendsView extends JPanel {
   private void bindActions() {
     addFriendButton.addActionListener(e -> submitAddFriend());
     usernameField.addActionListener(e -> submitAddFriend());
+    usernameField
+        .getDocument()
+        .addDocumentListener(
+            new DocumentListener() {
+              @Override
+              public void insertUpdate(DocumentEvent event) {
+                updateAddButton();
+              }
+
+              @Override
+              public void removeUpdate(DocumentEvent event) {
+                updateAddButton();
+              }
+
+              @Override
+              public void changedUpdate(DocumentEvent event) {
+                updateAddButton();
+              }
+            });
     removeButton.addActionListener(e -> submitRemoveSelected());
     refreshButton.addActionListener(e -> refresh());
     leaderboardButton.addActionListener(e -> navigator.show(AppScreen.LEADERBOARD));
@@ -152,94 +200,155 @@ public final class FriendsView extends JPanel {
         .addListSelectionListener(
             e -> {
               if (!e.getValueIsAdjusting()) {
-                removeButton.setEnabled(table.getSelectedRow() >= 0);
+                removeButton.setEnabled(!busy && table.getSelectedRow() >= 0);
               }
             });
   }
 
   /** Loads the authenticated player's friend list whenever this screen is shown. */
   public void refresh() {
-    final UUID userId = currentUserId();
-    setBusy(true);
-    messageLabel.setForeground(Color.DARK_GRAY);
-    messageLabel.setText("Loading friends...");
+    refresh(false);
+  }
 
-    new SwingWorker<Void, Void>() {
-      @Override
-      protected Void doInBackground() {
-        controller.loadFriends(userId);
-        return null;
-      }
-
-      @Override
-      protected void done() {
-        setBusy(false);
-      }
-    }.execute();
+  private void refresh(boolean quiet) {
+    UUID user = currentUserId();
+    if (!Objects.equals(displayedUser, user)) {
+      displayedUser = user;
+      displayed = List.of();
+      displayedRequests = List.of();
+      afterPoll = null;
+      tableModel.setRowCount(0);
+      requestButtons.clear();
+      requestRows.removeAll();
+      requestPane.setVisible(false);
+      usernameField.setText("");
+      messageLabel.setText("Loading friends...");
+    }
+    if (!busy) {
+      start(user, () -> controller.loadFriends(user), false, quiet);
+    }
   }
 
   private void submitAddFriend() {
-    final UUID userId = currentUserId();
-    final String targetUsername = usernameField.getText();
-    setBusy(true);
-    messageLabel.setForeground(Color.DARK_GRAY);
-    messageLabel.setText("Adding friend...");
+    if (!addFriendButton.isEnabled()) {
+      return;
+    }
+    UUID user = currentUserId();
+    String username = usernameField.getText();
+    run(user, () -> controller.addFriend(user, username), true);
+  }
 
+  private void submitRemoveSelected() {
+    int index = table.getSelectedRow();
+    if (index >= 0 && index < displayed.size()) {
+      UUID user = currentUserId();
+      UUID other = displayed.get(index).getUserId();
+      run(user, () -> controller.removeFriend(user, other), false);
+    }
+  }
+
+  private void run(UUID user, Runnable operation, boolean clearUsername) {
+    if (!Objects.equals(user, currentUserId())) {
+      return;
+    }
+    if (polling && afterPoll == null) {
+      afterPoll = () -> run(user, operation, clearUsername);
+      setControlsEnabled(false);
+    } else if (!busy) {
+      start(user, operation, clearUsername, false);
+    }
+  }
+
+  private void start(UUID user, Runnable operation, boolean clearUsername, boolean quiet) {
+    busy = true;
+    polling = quiet;
+    if (!quiet) {
+      setControlsEnabled(false);
+    }
+    String submitted = usernameField.getText();
     new SwingWorker<Void, Void>() {
       @Override
       protected Void doInBackground() {
-        controller.addFriend(userId, targetUsername);
+        operation.run();
         return null;
       }
 
       @Override
       protected void done() {
-        setBusy(false);
-        if (viewModel.getErrorMessage().isEmpty()) {
+        busy = false;
+        polling = false;
+        final Runnable next = afterPoll;
+        afterPoll = null;
+        setControlsEnabled(true);
+        if (!Objects.equals(user, currentUserId())) {
+          if (isShowing()) {
+            refresh();
+          }
+          return;
+        }
+        refreshFromViewModel();
+        if (clearUsername
+            && viewModel.getErrorMessage().isEmpty()
+            && usernameField.getText().equals(submitted)) {
           usernameField.setText("");
+        }
+        if (next != null) {
+          next.run();
         }
       }
     }.execute();
   }
 
-  private void submitRemoveSelected() {
-    int rowIndex = table.getSelectedRow();
-    List<FriendRow> rows = viewModel.getFriends();
-    if (rowIndex < 0 || rowIndex >= rows.size()) {
-      return;
+  private void renderRequests() {
+    requestButtons.clear();
+    requestRows.removeAll();
+    UUID user = displayedUser;
+    displayedRequests = viewModel.getRequests();
+    updateAddButton();
+    for (FriendsList.Request request : displayedRequests) {
+      JPanel row = new JPanel(new BorderLayout());
+      PlayerProfile other = request.getOtherPlayer();
+      JLabel name = new JLabel(other.getDisplayName() + "  @" + other.getUsername());
+      name.putClientProperty("html.disable", Boolean.TRUE);
+      row.add(name, BorderLayout.CENTER);
+      JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
+      if (request.isIncoming()) {
+        JButton accept = new JButton("Accept");
+        accept.addActionListener(
+            e -> run(user, () -> controller.acceptRequest(user, request.getId()), false));
+        requestButtons.add(accept);
+        actions.add(accept);
+      }
+      JButton dismiss = new JButton(request.isIncoming() ? "Reject" : "Cancel");
+      dismiss.addActionListener(
+          e -> run(user, () -> controller.dismissRequest(user, request.getId()), false));
+      requestButtons.add(dismiss);
+      actions.add(dismiss);
+      row.add(actions, BorderLayout.EAST);
+      requestRows.add(row);
     }
-
-    final UUID userId = currentUserId();
-    final UUID friendId = rows.get(rowIndex).getUserId();
-    setBusy(true);
-    messageLabel.setForeground(Color.DARK_GRAY);
-    messageLabel.setText("Removing friend...");
-
-    new SwingWorker<Void, Void>() {
-      @Override
-      protected Void doInBackground() {
-        controller.removeFriend(userId, friendId);
-        return null;
-      }
-
-      @Override
-      protected void done() {
-        setBusy(false);
-      }
-    }.execute();
+    requestPane.setPreferredSize(
+        new Dimension(0, Math.min(140, requestRows.getPreferredSize().height + 4)));
+    requestPane.setVisible(requestRows.getComponentCount() > 0);
+    requestRows.revalidate();
+    requestRows.repaint();
   }
 
   private void refreshFromViewModel() {
-    if (!SwingUtilities.isEventDispatchThread()) {
-      SwingUtilities.invokeLater(this::refreshFromViewModel);
-      return;
+    if (viewModel.getErrorMessage().isEmpty()) {
+      int index = table.getSelectedRow();
+      UUID selected = index >= 0 ? displayed.get(index).getUserId() : null;
+      displayed = viewModel.getFriends();
+      tableModel.setRowCount(0);
+      for (FriendRow row : displayed) {
+        tableModel.addRow(new Object[] {row.getDisplayName(), "@" + row.getUsername()});
+        if (row.getUserId().equals(selected)) {
+          int last = tableModel.getRowCount() - 1;
+          table.setRowSelectionInterval(last, last);
+        }
+      }
+      renderRequests();
     }
-
-    tableModel.setRowCount(0);
-    for (FriendRow row : viewModel.getFriends()) {
-      tableModel.addRow(new Object[] {row.getDisplayName(), "@" + row.getUsername()});
-    }
-    removeButton.setEnabled(table.getSelectedRow() >= 0);
 
     if (!viewModel.getErrorMessage().isEmpty()) {
       messageLabel.setForeground(new Color(170, 0, 0));
@@ -260,10 +369,21 @@ public final class FriendsView extends JPanel {
     return userSession.currentUser().map(PlayerProfile::getUserId).orElse(null);
   }
 
-  private void setBusy(boolean busy) {
-    usernameField.setEnabled(!busy);
-    addFriendButton.setEnabled(!busy);
-    refreshButton.setEnabled(!busy);
-    removeButton.setEnabled(!busy && table.getSelectedRow() >= 0);
+  private void updateAddButton() {
+    String name = usernameField.getText().trim();
+    boolean pending =
+        displayedRequests.stream()
+            .anyMatch(request -> request.getOtherPlayer().getUsername().equalsIgnoreCase(name));
+    boolean friends = displayed.stream().anyMatch(row -> row.getUsername().equalsIgnoreCase(name));
+    addFriendButton.setEnabled((!busy || (polling && afterPoll == null)) && !pending && !friends);
+  }
+
+  private void setControlsEnabled(boolean enabled) {
+    for (JButton button : requestButtons) {
+      button.setEnabled(enabled);
+    }
+    updateAddButton();
+    refreshButton.setEnabled(enabled);
+    removeButton.setEnabled(enabled && table.getSelectedRow() >= 0);
   }
 }

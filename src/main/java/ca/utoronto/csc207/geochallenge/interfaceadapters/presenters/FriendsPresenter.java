@@ -27,6 +27,7 @@ public final class FriendsPresenter implements ManageFriendsOutputBoundary {
   public void prepareSuccessView(ManageFriendsOutputData outputData) {
     Objects.requireNonNull(outputData, "Output data is required.");
 
+    viewModel.setRequests(outputData.getRequests());
     List<PlayerProfile> profiles = outputData.getFriends();
     if (profiles.isEmpty()) {
       viewModel.setFriends(Collections.emptyList());

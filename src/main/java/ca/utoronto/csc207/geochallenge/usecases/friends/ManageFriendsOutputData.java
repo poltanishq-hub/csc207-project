@@ -1,14 +1,12 @@
 package ca.utoronto.csc207.geochallenge.usecases.friends;
 
 import ca.utoronto.csc207.geochallenge.entities.PlayerProfile;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
 /** Output data for friend list operations. */
 public final class ManageFriendsOutputData {
-  private final List<PlayerProfile> friends;
+  private final FriendsList list;
   private final String statusMessage;
 
   /**
@@ -18,8 +16,17 @@ public final class ManageFriendsOutputData {
    * @param statusMessage feedback about the latest friend-list action
    */
   public ManageFriendsOutputData(List<PlayerProfile> friends, String statusMessage) {
-    Objects.requireNonNull(friends, "Friends list is required.");
-    this.friends = Collections.unmodifiableList(new ArrayList<>(friends));
+    this(new FriendsList(friends, List.of()), statusMessage);
+  }
+
+  /**
+   * Pairs the relationship snapshot with feedback for the player.
+   *
+   * @param list accepted friends and pending requests
+   * @param statusMessage result of the latest action
+   */
+  public ManageFriendsOutputData(FriendsList list, String statusMessage) {
+    this.list = Objects.requireNonNull(list);
     this.statusMessage = statusMessage == null ? "" : statusMessage;
   }
 
@@ -29,7 +36,16 @@ public final class ManageFriendsOutputData {
    * @return accepted friends returned by the operation
    */
   public List<PlayerProfile> getFriends() {
-    return friends;
+    return list.getFriends();
+  }
+
+  /**
+   * Lists the pending requests for this player.
+   *
+   * @return incoming and outgoing requests
+   */
+  public List<FriendsList.Request> getRequests() {
+    return list.getRequests();
   }
 
   /**

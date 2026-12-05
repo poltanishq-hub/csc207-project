@@ -1,5 +1,6 @@
 package ca.utoronto.csc207.geochallenge.interfaceadapters.viewmodels;
 
+import ca.utoronto.csc207.geochallenge.usecases.friends.FriendsList;
 import java.beans.PropertyChangeListener;
 import java.beans.PropertyChangeSupport;
 import java.util.ArrayList;
@@ -19,6 +20,26 @@ public final class FriendsViewModel {
   private final PropertyChangeSupport support = new PropertyChangeSupport(this);
 
   private List<FriendRow> friends = Collections.emptyList();
+  private List<FriendsList.Request> requests = List.of();
+
+  /**
+   * Lists the pending requests for this player.
+   *
+   * @return incoming and outgoing requests
+   */
+  public List<FriendsList.Request> getRequests() {
+    return requests;
+  }
+
+  /**
+   * Updates the requests shown to the player.
+   *
+   * @param requests pending requests from the latest load
+   */
+  public void setRequests(List<FriendsList.Request> requests) {
+    this.requests = List.copyOf(requests);
+  }
+
   private String emptyMessage = "";
   private String statusMessage = "";
   private String errorMessage = "";

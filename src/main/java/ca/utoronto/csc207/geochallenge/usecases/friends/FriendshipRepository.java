@@ -26,10 +26,36 @@ public interface FriendshipRepository {
    * @param userId the player's user ID
    * @return the list of accepted friends' public profiles, ordered by username
    */
-  List<PlayerProfile> friendProfilesOf(UUID userId);
+  default List<PlayerProfile> friendProfilesOf(UUID userId) {
+    return listFor(userId).getFriends();
+  }
 
   /**
-   * Creates a friend connection by looking up the friend by their unique username.
+   * Loads both sides of the current player’s friends screen.
+   *
+   * @param userId current player
+   * @return accepted friends and pending requests
+   */
+  FriendsList listFor(UUID userId);
+
+  /**
+   * Accepts a pending request addressed to this player.
+   *
+   * @param userId current player
+   * @param requestId ID of the pending request
+   */
+  void acceptRequest(UUID userId, UUID requestId);
+
+  /**
+   * Rejects an incoming request or cancels an outgoing one.
+   *
+   * @param userId current player
+   * @param requestId ID of the pending request
+   */
+  void dismissRequest(UUID userId, UUID requestId);
+
+  /**
+   * Sends a pending friend request by looking up the friend by their unique username.
    *
    * @param userId the player initiating the addition
    * @param friendUsername the exact username of the friend to add

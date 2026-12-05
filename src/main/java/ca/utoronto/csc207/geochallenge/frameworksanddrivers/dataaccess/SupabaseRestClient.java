@@ -88,6 +88,36 @@ public final class SupabaseRestClient {
   }
 
   /**
+   * Updates the matching rows and requests their new representation.
+   *
+   * @param pathAndQuery relative endpoint and row filters
+   * @param jsonBody JSON fields to update
+   * @return the server’s response with the affected rows
+   */
+  public HttpResponseData patch(String pathAndQuery, String jsonBody) {
+    return send(
+        authenticatedBuilder(pathAndQuery)
+            .header("Content-Type", "application/json")
+            .header("Prefer", "return=representation")
+            .method("PATCH", HttpRequest.BodyPublishers.ofString(jsonBody))
+            .build());
+  }
+
+  /**
+   * Deletes matching rows and requests their representation.
+   *
+   * @param pathAndQuery relative endpoint and row filters
+   * @return the server’s response with the affected rows
+   */
+  public HttpResponseData deleteReturning(String pathAndQuery) {
+    return send(
+        authenticatedBuilder(pathAndQuery)
+            .header("Prefer", "return=representation")
+            .DELETE()
+            .build());
+  }
+
+  /**
    * Deletes the rows matching the supplied path and query.
    *
    * @param pathAndQuery endpoint path relative to the project URL, including any query parameters
