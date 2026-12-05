@@ -185,7 +185,12 @@ public final class LeaderboardView extends JPanel {
 
     /** Refreshes the leaderboard for today whenever this screen is displayed. */
     public void refresh() {
-        selectedDate = today();
+        refresh(today());
+    }
+
+    /** Opens the rankings for the challenge being reviewed. */
+    public void refresh(LocalDate challengeDate) {
+        selectedDate = Objects.requireNonNull(challengeDate);
         loadCurrentLeaderboard();
     }
 

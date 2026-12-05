@@ -9,6 +9,8 @@ import javax.swing.JTable;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
+import java.time.LocalDate;
+import java.util.function.Consumer;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.Font;
@@ -27,6 +29,12 @@ public class FinalResultView extends JPanel implements PropertyChangeListener {
     private final JLabel totalLabel = new JLabel("", SwingConstants.CENTER);
     private final JLabel messageLabel = new JLabel("", SwingConstants.CENTER);
     private final DefaultTableModel tableModel;
+
+    /** Opens comparisons for the day on which this result was scored. */
+    public FinalResultView(ResultViewModel viewModel, LocalDate challengeDate,
+                           Consumer<LocalDate> onLeaderboard, Runnable onHome) {
+        this(viewModel, () -> onLeaderboard.accept(challengeDate), onHome);
+    }
 
     /** @param viewModel     the data to display
      * @param onLeaderboard what to do when "Leaderboard" is clicked (the app wiring decides)
