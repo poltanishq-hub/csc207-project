@@ -30,6 +30,27 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class HomePlayTest {
     @Test
+    void greetingShowsTheCurrentPlayersUsernameEvenWhenDisplayNamesMatch() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            InMemoryUserSession session = new InMemoryUserSession();
+            HomeView home = new HomeView(new AuthController(input -> {}, input -> {}, () -> {}),
+                    session, Clock.systemUTC(), () -> {});
+            session.start(new PlayerProfile(UUID.randomUUID(), "alex42", "Alex"));
+            home.refresh();
+            assertTrue(showsMessage(home, "Welcome, Alex! (@alex42)"));
+
+            session.start(new PlayerProfile(UUID.randomUUID(), "alex99", "Alex"));
+            home.refresh();
+            assertTrue(showsMessage(home, "Welcome, Alex! (@alex99)"));
+            assertFalse(showsMessage(home, "Welcome, Alex! (@alex42)"));
+
+            session.clear();
+            home.refresh();
+            assertTrue(showsMessage(home, "Welcome!"));
+        });
+    }
+
+    @Test
     void playStartsTheChallengeOnlyWhenClicked() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             InMemoryUserSession session = new InMemoryUserSession();
