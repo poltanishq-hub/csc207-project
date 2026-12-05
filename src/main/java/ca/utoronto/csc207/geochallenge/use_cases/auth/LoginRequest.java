@@ -8,7 +8,7 @@ import java.util.Arrays;
  * <p>The email field is the provider login identifier; the username remains the public player
  * identifier displayed throughout the application.</p>
  */
-public final class LoginRequest {
+public final class LoginRequest implements PasswordCredentials {
     private final String email;
     private final char[] password;
 
@@ -27,6 +27,7 @@ public final class LoginRequest {
     }
 
     /** Overwrites the in-memory password after the provider request has finished. */
+    @Override
     public void clearPassword() {
         if (password != null) {
             Arrays.fill(password, '\0');

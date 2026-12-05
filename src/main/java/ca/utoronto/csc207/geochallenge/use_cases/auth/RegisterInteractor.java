@@ -1,64 +1,35 @@
 package ca.utoronto.csc207.geochallenge.use_cases.auth;
 
-import ca.utoronto.csc207.geochallenge.entities.PlayerProfile;
-
 import java.util.List;
-import java.util.Objects;
 
 /** Registers a player through an authentication gateway and starts their local session. */
-public final class RegisterInteractor implements RegisterInputBoundary {
-    private final AuthGateway authGateway;
-    private final UserSession userSession;
-    private final RegisterOutputBoundary presenter;
+public final class RegisterInteractor
+        extends AuthenticationInteractor<RegisterInputData, RegistrationRequest, RegisterOutputBoundary>
+        implements RegisterInputBoundary {
 
     public RegisterInteractor(AuthGateway authGateway, UserSession userSession,
-                              RegisterOutputBoundary presenter) {
-        this.authGateway = Objects.requireNonNull(authGateway, "Auth gateway is required.");
-        this.userSession = Objects.requireNonNull(userSession, "User session is required.");
-        this.presenter = Objects.requireNonNull(presenter, "Presenter is required.");
+                           RegisterOutputBoundary presenter) {
+        super(authGateway, userSession, presenter);
     }
 
     @Override
-    public void execute(RegisterInputData inputData) {
-        List<AuthenticationFailure> failures = AuthenticationInputValidator.registrationFailures(inputData);
-        if (!failures.isEmpty()) {
-            clearPassword(inputData);
-            presenter.prepareValidationFailure(failures);
-            return;
+    boolean validateInput(RegisterInputData input) {
+        List<AuthenticationFailure> failures = AuthenticationInputValidator.registrationFailures(input);
+        if (failures.isEmpty()) {
+            return true;
         }
-
-        RegistrationRequest request = new RegistrationRequest(
-                inputData.getUsername().trim(), inputData.getDisplayName().trim(),
-                inputData.getEmail().trim(), inputData.getPassword());
-        try {
-            presentResult(authGateway.register(request));
-        }
-        catch (RuntimeException exception) {
-            presenter.prepareFailView(AuthenticationFailure.SERVICE_UNAVAILABLE);
-        }
-        finally {
-            request.clearPassword();
-            inputData.clearPassword();
-        }
+        presenter.prepareValidationFailure(failures);
+        return false;
     }
 
-    private void presentResult(AuthenticationResult result) {
-        if (result == null) {
-            presenter.prepareFailView(AuthenticationFailure.UNEXPECTED_FAILURE);
-        }
-        else if (result.isSuccess()) {
-            PlayerProfile profile = result.getPlayerProfile().orElseThrow();
-            userSession.start(profile);
-            presenter.prepareSuccessView(new AuthenticationOutputData(profile));
-        }
-        else {
-            presenter.prepareFailView(result.getFailure().orElse(AuthenticationFailure.UNEXPECTED_FAILURE));
-        }
+    @Override
+    RegistrationRequest createRequest(RegisterInputData input) {
+        return new RegistrationRequest(input.getUsername().trim(), input.getDisplayName().trim(),
+                input.getEmail().trim(), input.getPassword());
     }
 
-    private static void clearPassword(RegisterInputData inputData) {
-        if (inputData != null) {
-            inputData.clearPassword();
-        }
+    @Override
+    AuthenticationResult authenticate(AuthGateway gateway, RegistrationRequest request) {
+        return gateway.register(request);
     }
 }

@@ -74,9 +74,13 @@ class RegisterInteractorTest {
         FakeSession session = new FakeSession();
         RecordingRegisterPresenter presenter = new RecordingRegisterPresenter();
 
-        new RegisterInteractor(gateway, session, presenter).execute(new RegisterInputData(
-                "traveler_1", "Traveler", "traveler@example.com", "password1".toCharArray()));
+        RegisterInputData input = new RegisterInputData(
+                "traveler_1", "Traveler", "traveler@example.com", "password1".toCharArray());
 
+        new RegisterInteractor(gateway, session, presenter).execute(input);
+
+        assertArrayEquals(new char[9], input.getPassword());
+        assertArrayEquals(new char[9], gateway.registrationRequest.getPassword());
         assertFalse(session.currentUser().isPresent());
         assertEquals(AuthenticationFailure.SERVICE_UNAVAILABLE, presenter.failure.orElseThrow());
     }
@@ -94,10 +98,10 @@ class RegisterInteractorTest {
         @Override
         public AuthenticationResult register(RegistrationRequest request) {
             registerCalled = true;
+            registrationRequest = request;
             if (throwOnRegister) {
                 throw new IllegalStateException("Connection failed");
             }
-            registrationRequest = request;
             return registrationResult;
         }
 

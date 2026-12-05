@@ -8,7 +8,7 @@ import java.util.Arrays;
  * <p>The password is copied defensively and is intentionally omitted from {@code toString}.
  * Callers should clear the request after the provider call completes.</p>
  */
-public final class RegistrationRequest {
+public final class RegistrationRequest implements PasswordCredentials {
     private final String username;
     private final String displayName;
     private final String email;
@@ -39,6 +39,7 @@ public final class RegistrationRequest {
     }
 
     /** Overwrites the in-memory password after the provider request has finished. */
+    @Override
     public void clearPassword() {
         if (password != null) {
             Arrays.fill(password, '\0');
