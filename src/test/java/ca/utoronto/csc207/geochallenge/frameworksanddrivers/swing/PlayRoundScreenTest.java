@@ -1,0 +1,136 @@
+package ca.utoronto.csc207.geochallenge.frameworksanddrivers.swing;
+
+import static ca.utoronto.csc207.geochallenge.testing.SwingTestSupport.await;
+import static ca.utoronto.csc207.geochallenge.testing.SwingTestSupport.button;
+import static ca.utoronto.csc207.geochallenge.testing.SwingTestSupport.click;
+import static ca.utoronto.csc207.geochallenge.testing.SwingTestSupport.hasLabel;
+import static ca.utoronto.csc207.geochallenge.testing.SwingTestSupport.onEdt;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
+
+import ca.utoronto.csc207.geochallenge.frameworksanddrivers.dataaccess.InMemoryResultRepository;
+import ca.utoronto.csc207.geochallenge.testing.OfflineRoundMap;
+import ca.utoronto.csc207.geochallenge.usecases.challenge.DailyGameSession;
+import ca.utoronto.csc207.geochallenge.usecases.challenge.RoundPhotoSource;
+import java.awt.GraphicsEnvironment;
+import java.io.IOException;
+import java.time.Clock;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+class PlayRoundScreenTest {
+  private final DailyGameSession game =
+      new DailyGameSession(UUID.randomUUID(), Clock.systemUTC(), new InMemoryResultRepository());
+  private final AtomicBoolean left = new AtomicBoolean();
+  private ChallengeGameView screen;
+  private OfflineRoundMap map;
+
+  @AfterEach
+  void leaveGame() throws Exception {
+    if (screen != null && !left.get()) {
+      click(screen, "Return home");
+    }
+    if (map != null) {
+      map.close();
+    }
+  }
+
+  @Test
+  void connectionAndUnreadablePhotoCanBeRetriedWithoutAdvancingTheRound() throws Exception {
+    AtomicInteger opens = new AtomicInteger();
+    AtomicInteger loads = new AtomicInteger();
+    screen =
+        onEdt(
+            () ->
+                new ChallengeGameView(
+                    game,
+                    target -> {
+                      assertEquals(game.target(1).id, target.id);
+                      if (loads.incrementAndGet() == 1) {
+                        return new RoundPhotoSource.Photo(new byte[0], OfflineRoundMap.POSITION);
+                      }
+                      return OfflineRoundMap.photo();
+                    },
+                    changed -> {
+                      if (opens.incrementAndGet() == 1) {
+                        throw new IOException("local map unavailable");
+                      }
+                      map = new OfflineRoundMap(changed);
+                      return map;
+                    },
+                    () -> left.set(true),
+                    result -> fail("unfinished game opened results")));
+    await(
+        "local map failure",
+        () ->
+            hasLabel(
+                screen, "Could not open the local guess map. Check that port 8080 is available."));
+    click(screen, "Retry");
+    await(
+        "unreadable photo",
+        () ->
+            hasLabel(
+                screen,
+                "Photo unavailable. Check your connection, Street View key and IP restriction."));
+    click(screen, "Retry");
+    await("round one ready", () -> button(screen, "Show map").isEnabled());
+    assertTrue(onEdt(() -> hasLabel(screen, "Round 1 of 5")));
+    assertFalse(onEdt(() -> button(screen, "Confirm guess").isEnabled()));
+    click(screen, "Return home");
+    assertTrue(left.get());
+    assertTrue(game.savedResult().isEmpty());
+    assertEquals(2, opens.get());
+    assertEquals(2, loads.get());
+  }
+
+  @Test
+  void embeddedMapFailurePausesConfirmationAndRetryPreservesRoundAndSelection() throws Exception {
+    assumeFalse(GraphicsEnvironment.isHeadless(), "JavaFX WebView needs a desktop display");
+    screen =
+        onEdt(
+            () ->
+                new ChallengeGameView(
+                    game,
+                    target -> OfflineRoundMap.photo(),
+                    changed -> {
+                      map = new OfflineRoundMap(changed);
+                      map.setAvailable(false);
+                      return map;
+                    },
+                    () -> left.set(true),
+                    result -> fail("only one round was played")));
+    await("photo", () -> button(screen, "Show map").isEnabled());
+    onEdt(
+        () -> {
+          map.select(OfflineRoundMap.POSITION);
+          return null;
+        });
+    await("selection", () -> button(screen, "Confirm guess").isEnabled());
+    click(screen, "Show map");
+    await(
+        "failed embedded map",
+        () ->
+            hasLabel(
+                screen,
+                "Map unavailable. The timer is paused. Retry the map to continue this round."));
+    assertFalse(onEdt(() -> button(screen, "Confirm guess").isEnabled()));
+    map.setAvailable(true);
+    click(screen, "Retry map");
+    await("map recovery", () -> button(screen, "Confirm guess").isEnabled());
+    assertTrue(onEdt(() -> hasLabel(screen, "Round 1 of 5")));
+    click(screen, "Show photo");
+    click(screen, "Show map");
+    click(screen, "Confirm guess");
+    assertTrue(onEdt(() -> hasLabel(screen, "Actual location: " + game.target(1).name)));
+    click(screen, "Next round");
+    await("second photo", () -> button(screen, "Show map").isEnabled());
+    assertTrue(onEdt(() -> hasLabel(screen, "Round 2 of 5")));
+    assertFalse(onEdt(() -> button(screen, "Confirm guess").isEnabled()));
+  }
+}

@@ -8,110 +8,120 @@ import java.util.UUID;
 /**
  * A single player's ranked standing on a daily leaderboard.
  *
- * <p>Immutable view model/domain entity used for displaying global and friend rankings.
- * Contains both high-level summary info and detailed access to the full DailyResult
- * and its 5 RoundResults.</p>
+ * <p>Immutable view model/domain entity used for displaying global and friend rankings. Contains
+ * both high-level summary info and detailed access to the full DailyResult and its 5 RoundResults.
  */
 public final class LeaderboardEntry {
-    private final int rank;
-    private final UUID userId;
-    private final String username;
-    private final String displayName;
-    private final int totalScore;
-    private final Instant completedAt;
-    private final DailyResult dailyResult;
+  private final int rank;
+  private final UUID userId;
+  private final String username;
+  private final String displayName;
+  private final int totalScore;
+  private final Instant completedAt;
+  private final DailyResult dailyResult;
 
-    public LeaderboardEntry(int rank, UUID userId, String username, String displayName,
-                            int totalScore, Instant completedAt, DailyResult dailyResult) {
-        if (rank < 1) {
-            throw new IllegalArgumentException("Rank must be positive.");
-        }
-        this.rank = rank;
-        this.userId = Objects.requireNonNull(userId, "User ID is required.");
-        this.username = requireNonBlank(username, "Username is required.");
-        this.displayName = requireNonBlank(displayName, "Display name is required.");
-        if (totalScore < 0 || totalScore > 25000) {
-            throw new IllegalArgumentException("Total score must be between 0 and 25000.");
-        }
-        this.totalScore = totalScore;
-        this.completedAt = Objects.requireNonNull(completedAt, "Completion timestamp is required.");
-        this.dailyResult = Objects.requireNonNull(dailyResult, "Daily result is required.");
-
-        if (!dailyResult.getUserId().equals(userId)) {
-            throw new IllegalArgumentException("User ID must match daily result user ID.");
-        }
-        if (dailyResult.getTotalScore() != totalScore) {
-            throw new IllegalArgumentException("Total score must match daily result total score.");
-        }
+  /** Creates a ranked entry and validates its summary against the daily result. */
+  public LeaderboardEntry(
+      int rank,
+      UUID userId,
+      String username,
+      String displayName,
+      int totalScore,
+      Instant completedAt,
+      DailyResult dailyResult) {
+    if (rank < 1) {
+      throw new IllegalArgumentException("Rank must be positive.");
     }
-
-    public LeaderboardEntry(int rank, String username, String displayName, DailyResult dailyResult) {
-        this(
-                rank,
-                Objects.requireNonNull(dailyResult, "Daily result is required.").getUserId(),
-                username,
-                displayName,
-                dailyResult.getTotalScore(),
-                dailyResult.getCompletedAt(),
-                dailyResult
-        );
+    this.rank = rank;
+    this.userId = Objects.requireNonNull(userId, "User ID is required.");
+    this.username = requireNonBlank(username, "Username is required.");
+    this.displayName = requireNonBlank(displayName, "Display name is required.");
+    if (totalScore < 0 || totalScore > 25000) {
+      throw new IllegalArgumentException("Total score must be between 0 and 25000.");
     }
+    this.totalScore = totalScore;
+    this.completedAt = Objects.requireNonNull(completedAt, "Completion timestamp is required.");
+    this.dailyResult = Objects.requireNonNull(dailyResult, "Daily result is required.");
 
-    private static String requireNonBlank(String value, String message) {
-        if (value == null || value.trim().isEmpty()) {
-            throw new IllegalArgumentException(message);
-        }
-        return value.trim();
+    if (!dailyResult.getUserId().equals(userId)) {
+      throw new IllegalArgumentException("User ID must match daily result user ID.");
     }
+    if (dailyResult.getTotalScore() != totalScore) {
+      throw new IllegalArgumentException("Total score must match daily result total score.");
+    }
+  }
 
-    public int getRank() {
-        return rank;
-    }
+  /** Derives the ranked player's ID, total score, and completion time from the result. */
+  public LeaderboardEntry(int rank, String username, String displayName, DailyResult dailyResult) {
+    this(
+        rank,
+        Objects.requireNonNull(dailyResult, "Daily result is required.").getUserId(),
+        username,
+        displayName,
+        dailyResult.getTotalScore(),
+        dailyResult.getCompletedAt(),
+        dailyResult);
+  }
 
-    public UUID getUserId() {
-        return userId;
+  private static String requireNonBlank(String value, String message) {
+    if (value == null || value.trim().isEmpty()) {
+      throw new IllegalArgumentException(message);
     }
+    return value.trim();
+  }
 
-    public String getUsername() {
-        return username;
-    }
+  public int getRank() {
+    return rank;
+  }
 
-    public String getDisplayName() {
-        return displayName;
-    }
+  public UUID getUserId() {
+    return userId;
+  }
 
-    public int getTotalScore() {
-        return totalScore;
-    }
+  public String getUsername() {
+    return username;
+  }
 
-    public Instant getCompletedAt() {
-        return completedAt;
-    }
+  public String getDisplayName() {
+    return displayName;
+  }
 
-    public DailyResult getDailyResult() {
-        return dailyResult;
-    }
+  public int getTotalScore() {
+    return totalScore;
+  }
 
-    public List<RoundResult> getRoundResults() {
-        return dailyResult.getRoundResults();
-    }
+  public Instant getCompletedAt() {
+    return completedAt;
+  }
 
-    @Override
-    public boolean equals(Object o) {
-        if (this == o) return true;
-        if (!(o instanceof LeaderboardEntry)) return false;
-        LeaderboardEntry that = (LeaderboardEntry) o;
-        return rank == that.rank &&
-                totalScore == that.totalScore &&
-                userId.equals(that.userId) &&
-                username.equals(that.username) &&
-                displayName.equals(that.displayName) &&
-                completedAt.equals(that.completedAt) &&
-                dailyResult.equals(that.dailyResult);
-    }
+  public DailyResult getDailyResult() {
+    return dailyResult;
+  }
 
-    @Override
-    public int hashCode() {
-        return Objects.hash(rank, userId, username, displayName, totalScore, completedAt, dailyResult);
+  public List<RoundResult> getRoundResults() {
+    return dailyResult.getRoundResults();
+  }
+
+  @Override
+  public boolean equals(Object o) {
+    if (this == o) {
+      return true;
     }
+    if (!(o instanceof LeaderboardEntry)) {
+      return false;
+    }
+    LeaderboardEntry that = (LeaderboardEntry) o;
+    return rank == that.rank
+        && totalScore == that.totalScore
+        && userId.equals(that.userId)
+        && username.equals(that.username)
+        && displayName.equals(that.displayName)
+        && completedAt.equals(that.completedAt)
+        && dailyResult.equals(that.dailyResult);
+  }
+
+  @Override
+  public int hashCode() {
+    return Objects.hash(rank, userId, username, displayName, totalScore, completedAt, dailyResult);
+  }
 }

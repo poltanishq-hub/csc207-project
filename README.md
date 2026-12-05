@@ -49,9 +49,9 @@ you can alternatively use a local, git-ignored `.env`.
 The intended direction of dependencies is inward:
 
 - `entities`: core domain objects and rules; no Swing, HTTP, or database imports.
-- `use_cases`: application actions, input/output models, and interfaces (ports) for required external operations.
-- `interface_adapters`: controllers, presenters, and view models that translate between Swing and use cases.
-- `frameworks_and_drivers`: Swing screens and concrete API/database implementations.
+- `usecases`: application actions, input/output models, and interfaces (ports) for required external operations.
+- `interfaceadapters`: controllers, presenters, and view models that translate between Swing and use cases.
+- `frameworksanddrivers`: Swing screens and concrete API/database implementations.
 - `Main`: composition root that constructs and connects the objects.
 
 Do not create a class just to fill a folder. Add classes when there is a defined use case or responsibility. Keep the initial structure small and follow the CSC207 course notes.
