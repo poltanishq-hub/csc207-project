@@ -15,6 +15,25 @@ class BrowserGuessMapTest {
     private final HttpClient client = HttpClient.newHttpClient();
 
     @Test
+    void retryingTheMapPageKeepsTheCurrentRoundAndMarkerAvailableToScore() throws Exception {
+        try (BrowserGuessMap map = new BrowserGuessMap("browser-test-key", () -> {}, 0)) {
+            map.startRound(3);
+            assertEquals(204, post(map, "http://" + map.page().getAuthority(),
+                    "{\"round\":3,\"lat\":43.5,\"lng\":-79.4}"));
+            HttpRequest reload = HttpRequest.newBuilder(map.page()).GET().build();
+            assertEquals(200, client.send(reload, HttpResponse.BodyHandlers.discarding()).statusCode());
+            var restored = state(map);
+            assertEquals(3, restored.get("round").asInt());
+            assertTrue(restored.get("target").isNull());
+            assertEquals(43.5, restored.at("/guess/latitude").doubleValue());
+            assertEquals(-79.4, restored.at("/guess/longitude").doubleValue());
+            GeoPoint scored = map.reveal(new GeoPoint(43.6, -79.3));
+            assertEquals(43.5, scored.getLatitude());
+            assertEquals(-79.4, scored.getLongitude());
+        }
+    }
+
+    @Test
     void selectionsAreRoundScopedAndRevealLocksTheScoredPoint() throws Exception {
         AtomicInteger selections = new AtomicInteger();
         try (BrowserGuessMap map = new BrowserGuessMap("browser-test-key", selections::incrementAndGet, 0)) {
