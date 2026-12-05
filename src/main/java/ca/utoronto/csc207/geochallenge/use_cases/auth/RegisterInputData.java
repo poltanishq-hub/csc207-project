@@ -3,7 +3,7 @@ package ca.utoronto.csc207.geochallenge.use_cases.auth;
 import java.util.Arrays;
 
 /** Data submitted by a player attempting to create an account. */
-public final class RegisterInputData {
+public final class RegisterInputData implements PasswordCredentials {
     private final String username;
     private final String displayName;
     private final String email;
@@ -33,6 +33,7 @@ public final class RegisterInputData {
     }
 
     /** Overwrites the in-memory password after the use case finishes. */
+    @Override
     public void clearPassword() {
         if (password != null) {
             Arrays.fill(password, '\0');

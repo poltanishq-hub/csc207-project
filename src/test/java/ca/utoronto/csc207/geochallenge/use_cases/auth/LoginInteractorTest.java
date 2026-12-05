@@ -66,9 +66,12 @@ class LoginInteractorTest {
         FakeSession session = new FakeSession();
         RecordingLoginPresenter presenter = new RecordingLoginPresenter();
 
-        new LoginInteractor(gateway, session, presenter).execute(
-                new LoginInputData("traveler@example.com", "password1".toCharArray()));
+        LoginInputData input = new LoginInputData("traveler@example.com", "password1".toCharArray());
 
+        new LoginInteractor(gateway, session, presenter).execute(input);
+
+        assertArrayEquals(new char[9], input.getPassword());
+        assertArrayEquals(new char[9], gateway.loginRequest.getPassword());
         assertFalse(session.currentUser().isPresent());
         assertEquals(AuthenticationFailure.SERVICE_UNAVAILABLE, presenter.failure.orElseThrow());
     }
@@ -91,10 +94,10 @@ class LoginInteractorTest {
         @Override
         public AuthenticationResult login(LoginRequest request) {
             loginCalled = true;
+            loginRequest = request;
             if (throwOnLogin) {
                 throw new IllegalStateException("Connection failed");
             }
-            loginRequest = request;
             return loginResult;
         }
 
