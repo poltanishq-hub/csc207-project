@@ -18,7 +18,16 @@ import ca.utoronto.csc207.geochallenge.use_cases.auth.RegisterInteractor;
 import ca.utoronto.csc207.geochallenge.use_cases.auth.RegistrationRequest;
 import org.junit.jupiter.api.Test;
 
+import ca.utoronto.csc207.geochallenge.frameworks_and_drivers.swing.HomeView;
+import ca.utoronto.csc207.geochallenge.frameworks_and_drivers.swing.LoginView;
+import ca.utoronto.csc207.geochallenge.frameworks_and_drivers.swing.RegisterView;
+import javax.swing.JTextField;
+import javax.swing.JTextArea;
+import javax.swing.JPasswordField;
+import java.time.Clock;
+import java.util.List;
 import java.util.UUID;
+import static ca.utoronto.csc207.geochallenge.testing.SwingTestSupport.*;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -115,6 +124,76 @@ class AuthFlowIntegrationTest {
         assertEquals(AppScreen.LOGIN, fixture.navigator.lastScreen);
         assertEquals("Signed out locally, but the server could not be reached.",
                 fixture.loginViewModel.getErrorMessage());
+    }
+
+    @Test
+    void registrationFormShowsFieldFeedbackThenSignsInAndClearsThePassword() throws Exception {
+        InProcessGateway gateway = new InProcessGateway();
+        gateway.registrationResult = AuthenticationResult.success(profile());
+        AuthFixture fixture = fixture(gateway);
+        RegisterView form = onEdt(() -> new RegisterView(fixture.controller, fixture.navigator,
+                fixture.registerViewModel));
+        click(form, "Back to log in");
+        assertEquals(AppScreen.LOGIN, fixture.navigator.lastScreen);
+        click(form, "Create account");
+        await("registration feedback", () -> button(form, "Create account").isEnabled()
+                && components(form, JTextArea.class).get(0).getText().contains("Enter an email address"));
+        assertFalse(fixture.session.currentUser().isPresent());
+
+        onEdt(() -> {
+            List<JTextField> fields = components(form, JTextField.class);
+            fields.get(0).setText("traveler_1");
+            fields.get(1).setText("Traveler");
+            fields.get(2).setText("traveler@example.com");
+            fields.get(3).setText("password1");
+            button(form, "Create account").doClick(0);
+            assertFalse(button(form, "Back to log in").isEnabled());
+            assertEquals(0, components(form, JPasswordField.class).get(0).getPassword().length);
+            return null;
+        });
+        await("registration completion", () -> button(form, "Create account").isEnabled());
+        assertEquals(AppScreen.HOME, fixture.navigator.lastScreen);
+        assertEquals("traveler@example.com", gateway.registrationRequest.getEmail());
+        assertEquals("Traveler", gateway.registrationRequest.getDisplayName());
+        assertEquals("traveler_1", fixture.session.currentUser().orElseThrow().getUsername());
+        assertEquals("", onEdt(() -> components(form, JTextArea.class).get(0).getText()));
+    }
+
+    @Test
+    void loginFormRecoversFromRejectedCredentialsAndHomeCanNavigateAndLogOut() throws Exception {
+        InProcessGateway gateway = new InProcessGateway();
+        gateway.loginResult = AuthenticationResult.failure(AuthenticationFailure.INVALID_CREDENTIALS);
+        AuthFixture fixture = fixture(gateway);
+        LoginView login = onEdt(() -> new LoginView(fixture.controller, fixture.navigator, fixture.loginViewModel));
+        click(login, "Create an account");
+        assertEquals(AppScreen.REGISTER, fixture.navigator.lastScreen);
+        onEdt(() -> {
+            components(login, JTextField.class).get(0).setText("traveler@example.com");
+            components(login, JPasswordField.class).get(0).setText("incorrect");
+            button(login, "Log in").doClick(0);
+            assertFalse(button(login, "Create an account").isEnabled());
+            assertEquals(0, components(login, JPasswordField.class).get(0).getPassword().length);
+            return null;
+        });
+        await("failed login", () -> button(login, "Log in").isEnabled()
+                && hasLabel(login, "Email or password is incorrect."));
+        assertFalse(fixture.session.currentUser().isPresent());
+        gateway.loginResult = AuthenticationResult.success(profile());
+        onEdt(() -> { components(login, JPasswordField.class).get(0).setText("password1"); return null; });
+        click(login, "Log in");
+        await("successful login", () -> button(login, "Log in").isEnabled());
+        assertEquals(AppScreen.HOME, fixture.navigator.lastScreen);
+        HomeView home = onEdt(() -> new HomeView(fixture.controller, fixture.session, Clock.systemUTC(),
+                () -> fixture.navigator.show(AppScreen.GAME), fixture.navigator));
+        assertTrue(onEdt(() -> hasLabel(home, "Welcome, Traveler! (@traveler_1)")));
+        click(home, "Leaderboards");
+        assertEquals(AppScreen.LEADERBOARD, fixture.navigator.lastScreen);
+        click(home, "Friends");
+        assertEquals(AppScreen.FRIENDS, fixture.navigator.lastScreen);
+        click(home, "Log out");
+        await("logout", () -> button(home, "Log out").isEnabled());
+        assertEquals(AppScreen.LOGIN, fixture.navigator.lastScreen);
+        assertFalse(fixture.session.currentUser().isPresent());
     }
 
     private static AuthFixture fixture(InProcessGateway gateway) {

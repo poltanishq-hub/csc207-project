@@ -7,6 +7,9 @@ import ca.utoronto.csc207.geochallenge.use_cases.auth.AuthenticationResult;
 import ca.utoronto.csc207.geochallenge.use_cases.auth.LoginRequest;
 import ca.utoronto.csc207.geochallenge.use_cases.auth.RegistrationRequest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.net.http.HttpRequest;
@@ -75,6 +78,61 @@ class SupabaseAuthGatewayContractTest {
         gateway(transport).logout();
 
         assertTrue(transport.requests.isEmpty());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"400,INVALID_INPUT", "409,INVALID_INPUT", "422,INVALID_INPUT",
+            "429,SERVICE_UNAVAILABLE", "503,SERVICE_UNAVAILABLE", "404,UNEXPECTED_FAILURE"})
+    void signupMapsProviderStatusWithoutStartingAProfileLookup(int status, AuthenticationFailure expected) {
+        RecordingTransport transport = new RecordingTransport(new HttpResponseData(status, "{}"));
+        AuthenticationResult result = gateway(transport).register(new RegistrationRequest(
+                "traveler_1", "Traveler", "traveler@example.com", "password1".toCharArray()));
+        assertEquals(expected, result.getFailure().orElseThrow());
+        assertEquals(1, transport.requests.size());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"400,INVALID_CREDENTIALS", "403,INVALID_CREDENTIALS", "429,SERVICE_UNAVAILABLE",
+            "500,SERVICE_UNAVAILABLE", "404,UNEXPECTED_FAILURE"})
+    void loginDistinguishesRejectedCredentialsFromUnavailableService(int status, AuthenticationFailure expected) {
+        RecordingTransport transport = new RecordingTransport(new HttpResponseData(status, "{}"));
+        AuthenticationResult result = gateway(transport).login(
+                new LoginRequest("traveler@example.com", "password1".toCharArray()));
+        assertEquals(expected, result.getFailure().orElseThrow());
+        assertEquals(1, transport.requests.size());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"[]", "{}", "[{}]"})
+    void unusablePublicProfileDoesNotInstallAnAccessToken(String body) {
+        SupabaseSessionStore store = new SupabaseSessionStore();
+        RecordingTransport transport = new RecordingTransport(
+                new HttpResponseData(200, AUTH_RESPONSE), new HttpResponseData(200, body));
+        SupabaseAuthGateway gateway = new SupabaseAuthGateway(
+                new SupabaseConfiguration("https://project.supabase.co", "fixture"), transport, store);
+        AuthenticationResult result = gateway.login(new LoginRequest("traveler@example.com", "password1".toCharArray()));
+        assertEquals(AuthenticationFailure.UNEXPECTED_FAILURE, result.getFailure().orElseThrow());
+        assertTrue(store.getAccessToken().isEmpty());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void interruptedAccountRequestPreservesTheInterruptAndLeavesTheSessionEmpty(boolean registering) {
+        SupabaseSessionStore store = new SupabaseSessionStore();
+        SupabaseAuthGateway gateway = new SupabaseAuthGateway(
+                new SupabaseConfiguration("https://project.supabase.co", "fixture"),
+                request -> { throw new InterruptedException("cancelled"); }, store);
+        try {
+            AuthenticationResult result = registering
+                    ? gateway.register(new RegistrationRequest("traveler_1", "Traveler", "traveler@example.com",
+                            "password1".toCharArray()))
+                    : gateway.login(new LoginRequest("traveler@example.com", "password1".toCharArray()));
+            assertTrue(Thread.currentThread().isInterrupted());
+            assertEquals(AuthenticationFailure.SERVICE_UNAVAILABLE, result.getFailure().orElseThrow());
+            assertTrue(store.getAccessToken().isEmpty());
+        } finally {
+            Thread.interrupted();
+        }
     }
 
     private static SupabaseAuthGateway gateway(RecordingTransport transport) {
