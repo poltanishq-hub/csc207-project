@@ -11,6 +11,8 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JTextField;
+import javax.swing.JTextArea;
+import javax.swing.UIManager;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import java.awt.BorderLayout;
@@ -32,7 +34,7 @@ public final class RegisterView extends JPanel {
     private final JPasswordField passwordField = new JPasswordField(24);
     private final JButton registerButton = new JButton("Create account");
     private final JButton loginButton = new JButton("Back to log in");
-    private final JLabel errorLabel = new JLabel(" ");
+    private final JTextArea errorMessage = new JTextArea();
 
     public RegisterView(AuthController controller, AppNavigator navigator, RegisterViewModel viewModel) {
         super(new BorderLayout());
@@ -60,11 +62,17 @@ public final class RegisterView extends JPanel {
         addRow(form, constraints, 2, "Email", emailField);
         addRow(form, constraints, 3, "Password", passwordField);
 
-        errorLabel.setForeground(new Color(170, 0, 0));
+        errorMessage.setEditable(false);
+        errorMessage.setOpaque(false);
+        errorMessage.setLineWrap(true);
+        errorMessage.setWrapStyleWord(true);
+        errorMessage.setFont(UIManager.getFont("Label.font"));
+        errorMessage.setForeground(new Color(170, 0, 0));
+        errorMessage.getAccessibleContext().setAccessibleName("Registration feedback");
         constraints.gridx = 0;
         constraints.gridy = 4;
         constraints.gridwidth = 2;
-        form.add(errorLabel, constraints);
+        form.add(errorMessage, constraints);
 
         JPanel actions = new JPanel(new GridLayout(2, 1, 6, 6));
         actions.add(registerButton);
@@ -128,7 +136,6 @@ public final class RegisterView extends JPanel {
             SwingUtilities.invokeLater(this::refreshFromViewModel);
             return;
         }
-        String message = viewModel.getErrorMessage();
-        errorLabel.setText(message.isEmpty() ? " " : message);
+        errorMessage.setText(viewModel.getErrorMessage());
     }
 }

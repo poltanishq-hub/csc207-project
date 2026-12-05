@@ -1,5 +1,8 @@
 package ca.utoronto.csc207.geochallenge.use_cases.auth;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /** Shared, provider-independent validation for account-access input. */
 final class AuthenticationInputValidator {
     private static final String USERNAME_PATTERN = "[a-z0-9_]{3,24}";
@@ -7,12 +10,14 @@ final class AuthenticationInputValidator {
     private AuthenticationInputValidator() {
     }
 
-    static boolean isValidRegistration(RegisterInputData inputData) {
-        return inputData != null
-                && isValidUsername(inputData.getUsername())
-                && isValidDisplayName(inputData.getDisplayName())
-                && isValidEmail(inputData.getEmail())
-                && isValidPassword(inputData.getPassword());
+    static List<AuthenticationFailure> registrationFailures(RegisterInputData inputData) {
+        if (inputData == null) return List.of(AuthenticationFailure.INVALID_INPUT);
+        List<AuthenticationFailure> failures = new ArrayList<>();
+        if (!isValidUsername(inputData.getUsername())) failures.add(AuthenticationFailure.INVALID_USERNAME);
+        if (!isValidDisplayName(inputData.getDisplayName())) failures.add(AuthenticationFailure.INVALID_DISPLAY_NAME);
+        if (!isValidEmail(inputData.getEmail())) failures.add(AuthenticationFailure.INVALID_EMAIL);
+        if (!isValidPassword(inputData.getPassword())) failures.add(AuthenticationFailure.INVALID_PASSWORD);
+        return failures;
     }
 
     static boolean isValidLogin(LoginInputData inputData) {

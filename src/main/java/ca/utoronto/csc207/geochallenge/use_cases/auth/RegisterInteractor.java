@@ -2,6 +2,7 @@ package ca.utoronto.csc207.geochallenge.use_cases.auth;
 
 import ca.utoronto.csc207.geochallenge.entities.PlayerProfile;
 
+import java.util.List;
 import java.util.Objects;
 
 /** Registers a player through an authentication gateway and starts their local session. */
@@ -19,9 +20,10 @@ public final class RegisterInteractor implements RegisterInputBoundary {
 
     @Override
     public void execute(RegisterInputData inputData) {
-        if (!AuthenticationInputValidator.isValidRegistration(inputData)) {
+        List<AuthenticationFailure> failures = AuthenticationInputValidator.registrationFailures(inputData);
+        if (!failures.isEmpty()) {
             clearPassword(inputData);
-            presenter.prepareFailView(AuthenticationFailure.INVALID_INPUT);
+            presenter.prepareValidationFailure(failures);
             return;
         }
 

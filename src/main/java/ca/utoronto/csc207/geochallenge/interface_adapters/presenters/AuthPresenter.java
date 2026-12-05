@@ -10,7 +10,9 @@ import ca.utoronto.csc207.geochallenge.use_cases.auth.LoginOutputBoundary;
 import ca.utoronto.csc207.geochallenge.use_cases.auth.LogoutOutputBoundary;
 import ca.utoronto.csc207.geochallenge.use_cases.auth.RegisterOutputBoundary;
 
+import java.util.List;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 /** Presents account-access outcomes as form state and navigation requests. */
 public final class AuthPresenter {
@@ -34,7 +36,13 @@ public final class AuthPresenter {
 
             @Override
             public void prepareFailView(AuthenticationFailure failure) {
-                presentRegistrationFailure(failure);
+                presentRegistrationFailure(registrationMessage(failure));
+            }
+
+            @Override
+            public void prepareValidationFailure(List<AuthenticationFailure> failures) {
+                presentRegistrationFailure(failures.stream().map(AuthPresenter::registrationMessage)
+                        .collect(Collectors.joining("\n")));
             }
         };
     }
@@ -74,8 +82,8 @@ public final class AuthPresenter {
         navigator.show(AppScreen.HOME);
     }
 
-    private void presentRegistrationFailure(AuthenticationFailure failure) {
-        registerViewModel.setErrorMessage(registrationMessage(failure));
+    private void presentRegistrationFailure(String message) {
+        registerViewModel.setErrorMessage(message);
         registerViewModel.fireStateChanged();
     }
 
@@ -108,8 +116,16 @@ public final class AuthPresenter {
             return "We could not create your account. Please try again.";
         }
         switch (failure) {
+            case INVALID_USERNAME:
+                return "Use 3–24 lowercase letters, digits, or underscores for your username.";
+            case INVALID_DISPLAY_NAME:
+                return "Enter a nonblank display name of up to 64 characters.";
+            case INVALID_EMAIL:
+                return "Enter an email address like name@example.com (up to 254 characters).";
+            case INVALID_PASSWORD:
+                return "Use at least 8 characters for your password.";
             case INVALID_INPUT:
-                return "Check your username, display name, email, and password.";
+                return "The account details were rejected. Review them and try again.";
             case USERNAME_UNAVAILABLE:
                 return "That username is already taken.";
             case EMAIL_UNAVAILABLE:

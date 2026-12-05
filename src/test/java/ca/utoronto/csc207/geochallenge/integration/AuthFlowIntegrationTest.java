@@ -34,6 +34,31 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class AuthFlowIntegrationTest {
     @Test
+    void signupListsEachInvalidFieldAndUpdatesTheFeedbackAfterCorrections() {
+        InProcessGateway gateway = new InProcessGateway();
+        gateway.registrationResult = AuthenticationResult.success(profile());
+        AuthFixture fixture = fixture(gateway);
+
+        fixture.controller.register("A!", " ", "invalid", "short".toCharArray());
+
+        assertEquals(String.join("\n",
+                "Use 3–24 lowercase letters, digits, or underscores for your username.",
+                "Enter a nonblank display name of up to 64 characters.",
+                "Enter an email address like name@example.com (up to 254 characters).",
+                "Use at least 8 characters for your password."), fixture.registerViewModel.getErrorMessage());
+        assertNull(gateway.registrationRequest);
+
+        fixture.controller.register("traveler_1", "Traveler", "traveler@example.com", "short".toCharArray());
+        assertEquals("Use at least 8 characters for your password.", fixture.registerViewModel.getErrorMessage());
+        assertNull(gateway.registrationRequest);
+        assertNull(fixture.navigator.lastScreen);
+
+        fixture.controller.register("traveler_1", "Traveler", "traveler@example.com", "password1".toCharArray());
+        assertTrue(fixture.registerViewModel.getErrorMessage().isEmpty());
+        assertEquals(AppScreen.HOME, fixture.navigator.lastScreen);
+    }
+
+    @Test
     void registrationThenLogoutTraversesEveryLayerAndClearsSensitiveState() {
         PlayerProfile profile = profile();
         InProcessGateway gateway = new InProcessGateway();

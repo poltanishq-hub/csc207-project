@@ -3,6 +3,7 @@ package ca.utoronto.csc207.geochallenge.use_cases.auth;
 import ca.utoronto.csc207.geochallenge.entities.PlayerProfile;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -47,7 +48,7 @@ class RegisterInteractorTest {
 
         assertFalse(gateway.registerCalled);
         assertFalse(session.currentUser().isPresent());
-        assertEquals(AuthenticationFailure.INVALID_INPUT, presenter.failure.orElseThrow());
+        assertEquals(List.of(AuthenticationFailure.INVALID_USERNAME), presenter.validationFailures);
         assertArrayEquals(new char[9], input.getPassword());
     }
 
@@ -133,10 +134,16 @@ class RegisterInteractorTest {
     static final class RecordingRegisterPresenter implements RegisterOutputBoundary {
         private AuthenticationOutputData success;
         private Optional<AuthenticationFailure> failure = Optional.empty();
+        private List<AuthenticationFailure> validationFailures = List.of();
 
         @Override
         public void prepareSuccessView(AuthenticationOutputData outputData) {
             success = outputData;
+        }
+
+        @Override
+        public void prepareValidationFailure(List<AuthenticationFailure> failures) {
+            validationFailures = failures;
         }
 
         @Override
