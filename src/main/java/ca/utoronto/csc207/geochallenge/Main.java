@@ -45,6 +45,9 @@ import javax.swing.SwingUtilities;
 import java.net.http.HttpClient;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.LocalDate;
+import java.util.function.Consumer;
+import javax.swing.JPanel;
 
 /** Application entry point and composition root. */
 public final class Main {
@@ -82,15 +85,26 @@ public final class Main {
         SupabaseRestClient restClient = new SupabaseRestClient(configuration, httpTransport, sessionStore);
 
         AuthGateway authGateway = new SupabaseAuthGateway(configuration, httpTransport, sessionStore);
-        UserSession userSession = new InMemoryUserSession();
 
         ResultRepository resultRepository = new SupabaseResultRepository(restClient);
         FriendshipRepository friendshipRepository = new SupabaseFriendshipRepository(restClient);
         LeaderboardRepository leaderboardRepository =
                 new SupabaseLeaderboardRepository(restClient, friendshipRepository);
 
+        return createMainFrame(authGateway, resultRepository, friendshipRepository, leaderboardRepository,
+                Clock.systemDefaultZone(), GameComposition::create);
+    }
+
+    @FunctionalInterface
+    interface GameFactory {
+        JPanel create(DailyGameSession session, Runnable home, Consumer<LocalDate> leaderboard);
+    }
+
+    static MainFrame createMainFrame(AuthGateway authGateway, ResultRepository resultRepository,
+                                     FriendshipRepository friendshipRepository, LeaderboardRepository leaderboardRepository,
+                                     Clock clock, GameFactory games) {
+        UserSession userSession = new InMemoryUserSession();
         DelegatingAppNavigator navigator = new DelegatingAppNavigator();
-        Clock clock = Clock.systemDefaultZone();
 
         LoginViewModel loginViewModel = new LoginViewModel();
         RegisterViewModel registerViewModel = new RegisterViewModel();
@@ -122,7 +136,7 @@ public final class Main {
 
         MainFrame mainFrame = new MainFrame(
                 loginView, registerView, homeView, leaderboardView, friendsView,
-                (home, leaderboard) -> GameComposition.create(new DailyGameSession(
+                (home, leaderboard) -> games.create(new DailyGameSession(
                         userSession.currentUser().orElseThrow().getUserId(), clock, resultRepository), home, leaderboard));
         navigator.setDelegate(mainFrame);
         return mainFrame;

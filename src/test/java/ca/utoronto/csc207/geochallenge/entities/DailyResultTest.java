@@ -10,6 +10,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class DailyResultTest {
@@ -37,6 +38,29 @@ class DailyResultTest {
         assertEquals(5, dailyResult.getRoundResults().size());
         assertEquals(20000, dailyResult.getTotalScore());
         assertEquals(completedAt, dailyResult.getCompletedAt());
+    }
+
+    @Test
+    void storedBreakdownIsIndependentOfTheOriginalListAndCanBeReconstructed() {
+        UUID user = UUID.randomUUID();
+        LocalDate date = LocalDate.of(2026, 12, 4);
+        Instant finished = Instant.parse("2026-12-04T18:00:00Z");
+        List<RoundResult> input = createFiveRounds(1000);
+        input.set(2, RoundResult.missed(3, "loc3"));
+        DailyResult original = new DailyResult(null, user, date, input, 4000, finished);
+        List<RoundResult> reloaded = createFiveRounds(1000);
+        reloaded.set(2, RoundResult.missed(3, "loc3"));
+        DailyResult copy = new DailyResult(original.getId(), user, date, reloaded, 4000, finished);
+
+        input.clear();
+        assertEquals(5, original.getRoundResults().size());
+        assertEquals(original, copy);
+        assertEquals(original.hashCode(), copy.hashCode());
+        assertThrows(UnsupportedOperationException.class, () -> original.getRoundResults().clear());
+
+        reloaded.set(2, new RoundResult(3, "loc3", new GeoPoint(0, 0), 18000, 0));
+        assertNotEquals(original,
+                new DailyResult(original.getId(), user, date, reloaded, 4000, finished));
     }
 
     @Test

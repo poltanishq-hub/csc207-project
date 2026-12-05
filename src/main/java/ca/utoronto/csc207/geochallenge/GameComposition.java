@@ -26,13 +26,14 @@ public final class GameComposition {
 
     public static ChallengeGameView create(DailyGameSession session, Runnable home, Consumer<LocalDate> leaderboard) {
         Dotenv settings = Dotenv.configure().ignoreIfMissing().load();
-        return createWithGoogle(session, settings::get, home,
-                result -> {
-                    ResultViewModel model = new ResultViewModel();
-                    FinalResultView view = new FinalResultView(model, result.getChallengeDate(), leaderboard, home);
-                    new ChallengePresenter(model).prepareSuccessView(new GetDailyResultOutputData(result));
-                    return view;
-                });
+        return createWithGoogle(session, settings::get, home, result -> resultView(result, home, leaderboard));
+    }
+
+    static FinalResultView resultView(DailyResult result, Runnable home, Consumer<LocalDate> leaderboard) {
+        ResultViewModel model = new ResultViewModel();
+        FinalResultView view = new FinalResultView(model, result.getChallengeDate(), leaderboard, home);
+        new ChallengePresenter(model).prepareSuccessView(new GetDailyResultOutputData(result));
+        return view;
     }
 
     public static ChallengeGameView practice(Runnable home, Consumer<LocalDate> leaderboard) {
