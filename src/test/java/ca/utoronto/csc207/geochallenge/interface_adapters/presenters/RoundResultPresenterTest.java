@@ -1,0 +1,34 @@
+package ca.utoronto.csc207.geochallenge.interface_adapters.presenters;
+
+import ca.utoronto.csc207.geochallenge.entities.GeoPoint;
+import ca.utoronto.csc207.geochallenge.entities.RoundResult;
+import ca.utoronto.csc207.geochallenge.interface_adapters.view_models.RoundViewModel;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class RoundResultPresenterTest {
+    @Test
+    void publishesOneCompleteRevealForAGuessAndOneForAMissedRound() {
+        RoundViewModel model = new RoundViewModel();
+        RoundResultPresenter presenter = new RoundResultPresenter(model);
+        List<List<String>> reveals = new ArrayList<>();
+        model.addPropertyChangeListener(event -> {
+            assertEquals(RoundViewModel.ROUND_CHANGED, event.getPropertyName());
+            reveals.add(List.of(model.getRoundLabel(), model.getTargetName(), model.getGuess(),
+                    model.getDistance(), model.getPoints(), model.getNextButtonText()));
+        });
+
+        presenter.present(new RoundResult(4, "london-whitehall", new GeoPoint(51.5, -0.1), 2.25, 4994));
+        presenter.present(RoundResult.missed(5, "paris-rivoli"));
+
+        assertEquals(List.of(
+                List.of("Round 4 of 5", "Whitehall, London", String.format("%.3f°, %.3f°", 51.5, -0.1),
+                        String.format("%,.1f km", 2.25), String.format("%,d", 4994), "Next round"),
+                List.of("Round 5 of 5", "Rue de Rivoli, Paris", "No guess", "—", "0", "View final results")
+        ), reveals);
+    }
+}
