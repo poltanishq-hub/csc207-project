@@ -175,11 +175,12 @@ public final class ChallengeGameView extends JPanel {
         RoundResult result = session.finishRound(round, guess, actual);
         String distance = guess == null ? "No guess" : String.format("%,.1f km away", result.getDistanceKm());
         showMap(true);
-        message.setText(String.format("%s — %s · %,d points.",
-                session.target(round).name, distance, result.getScore()));
+        String reveal = String.format("%s — %s · %,d points.",
+                session.target(round).name, distance, result.getScore());
         if (round == 5) {
-            save();
+            saveFinalScore(reveal);
         } else {
+            message.setText(reveal);
             primary("Next round", () -> {
                 round++;
                 loadRound();
@@ -187,15 +188,17 @@ public final class ChallengeGameView extends JPanel {
         }
     }
 
-    private void save() {
+    void saveFinalScore(String reveal) {
+        message.setText(reveal);
         primary("Saving score…", null);
         leave.setEnabled(false);
         background(session::save, result -> {
             leave.setEnabled(true);
+            message.setText(reveal + " Score saved.");
             primary("View final results", () -> summary(result));
         }, () -> {
             leave.setEnabled(true);
-            retry("Your score could not be saved. Retry before leaving.", this::save);
+            retry("Your score could not be saved. Retry before leaving.", () -> saveFinalScore(reveal));
         });
     }
 

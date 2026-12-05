@@ -1,0 +1,98 @@
+package ca.utoronto.csc207.geochallenge.frameworks_and_drivers.swing;
+
+import ca.utoronto.csc207.geochallenge.entities.DailyResult;
+import ca.utoronto.csc207.geochallenge.entities.GeoPoint;
+import ca.utoronto.csc207.geochallenge.use_cases.challenge.DailyGameSession;
+import ca.utoronto.csc207.geochallenge.use_cases.challenge.ResultRepository;
+import org.junit.jupiter.api.Test;
+
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
+import java.awt.Component;
+import java.awt.Container;
+import java.io.IOException;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Predicate;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class FinalScoreRetryTest {
+    private ChallengeGameView view;
+    private JButton action;
+    private JLabel message;
+
+    @Test
+    void retryClearsTheSaveWarningAndKeepsTheFinalRoundReveal() throws Exception {
+        AtomicInteger attempts = new AtomicInteger();
+        AtomicReference<DailyResult> stored = new AtomicReference<>();
+        ResultRepository repository = new ResultRepository() {
+            public Optional<DailyResult> resultFor(UUID player, LocalDate date) {
+                return Optional.ofNullable(stored.get());
+            }
+
+            public void saveCompletedResult(DailyResult result) {
+                if (attempts.incrementAndGet() == 1) throw new IllegalStateException("Offline");
+                stored.set(result);
+            }
+        };
+        DailyGameSession session = new DailyGameSession(UUID.randomUUID(), Clock.systemUTC(), repository);
+        GeoPoint point = new GeoPoint(43, -79);
+        for (int round = 1; round <= 5; round++) session.finishRound(round, point, point);
+        String reveal = session.target(5).name + " — 0.0 km away · 5,000 points.";
+        BlockingQueue<String> actions = new LinkedBlockingQueue<>();
+        AtomicReference<DailyResult> opened = new AtomicReference<>();
+        SwingUtilities.invokeAndWait(() -> {
+            // The session is already complete. Keep the initial game lookup independent of Google Maps.
+            view = new ChallengeGameView(session, target -> fail("Unexpected photo request"),
+                    changed -> { throw new IOException("No map in this test"); }, () -> {}, result -> {
+                        opened.set(result);
+                        return new JPanel();
+                    });
+            action = find(view, JButton.class, b -> b.getText().equals("Loading…"));
+            message = find(view, JLabel.class, l -> l.getText().equals("Checking your daily result…"));
+            assertNotNull(action);
+            assertNotNull(message);
+            action.addPropertyChangeListener("text", e -> actions.add((String) e.getNewValue()));
+        });
+        assertEquals("Retry", actions.poll(5, TimeUnit.SECONDS)); // Initial map lookup finished.
+        SwingUtilities.invokeAndWait(() -> view.saveFinalScore(reveal));
+        assertEquals("Saving score…", actions.poll(5, TimeUnit.SECONDS));
+        assertEquals("Retry", actions.poll(5, TimeUnit.SECONDS));
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals("Your score could not be saved. Retry before leaving.", message.getText());
+            action.doClick(0);
+            assertEquals(reveal, message.getText());
+            assertFalse(action.isEnabled());
+        });
+        assertEquals("Saving score…", actions.poll(5, TimeUnit.SECONDS));
+        assertEquals("View final results", actions.poll(5, TimeUnit.SECONDS));
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals(reveal + " Score saved.", message.getText());
+            action.doClick(0);
+        });
+        assertEquals(2, attempts.get());
+        assertNotNull(stored.get());
+        assertSame(stored.get(), opened.get());
+    }
+
+    private static <T> T find(Container parent, Class<T> type, Predicate<T> matches) {
+        for (Component child : parent.getComponents()) {
+            if (type.isInstance(child) && matches.test(type.cast(child))) return type.cast(child);
+            if (child instanceof Container) {
+                T match = find((Container) child, type, matches);
+                if (match != null) return match;
+            }
+        }
+        return null;
+    }
+}
