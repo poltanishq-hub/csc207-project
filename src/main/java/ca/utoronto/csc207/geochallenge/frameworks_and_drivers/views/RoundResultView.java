@@ -14,10 +14,7 @@ import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 
 /**
- * The round-reveal screen: shown after the player submits a guess.
- *
- * It shows the actual location, the distance, the points, and a button to
- * continue. It only displays what is in the RoundViewModel.
+ * Observes the round view model and displays the result of a guess or timeout.
  */
 public class RoundResultView extends JPanel implements PropertyChangeListener {
 
@@ -30,48 +27,32 @@ public class RoundResultView extends JPanel implements PropertyChangeListener {
     private final JLabel pointsLabel = new JLabel("");
     private final JButton nextButton = new JButton("Next round");
 
-    /**
-     * @param viewModel   the data to display
-     * @param onNextRound what to do when the button is clicked (the app wiring
-     *                    decides: go to the next round, or to the final results)
-     */
-    public RoundResultView(RoundViewModel viewModel, Runnable onNextRound) {
+    /** Displays the reveal details alongside the game's map and navigation controls. */
+    public RoundResultView(RoundViewModel viewModel) {
+        super(new BorderLayout());
         this.viewModel = viewModel;
-        this.viewModel.addPropertyChangeListener(this);  // "tell me when the data changes"
 
-        // ---- Top: "Round 2 of 5" ----
+        JPanel details = new JPanel(new GridLayout(0, 1, 0, 6));
+        details.setBorder(BorderFactory.createEmptyBorder(10, 14, 10, 14));
+        details.add(targetLabel);
+        details.add(guessLabel);
+        details.add(distanceLabel);
+        details.add(pointsLabel);
+        JPanel content = new JPanel(new BorderLayout());
+        content.add(details, BorderLayout.NORTH);
+        add(content, BorderLayout.CENTER);
+        viewModel.addPropertyChangeListener(this);
+    }
+
+    /** Standalone reveal with its own heading and navigation button. */
+    public RoundResultView(RoundViewModel viewModel, Runnable onNextRound) {
+        this(viewModel);
         roundLabel.setFont(roundLabel.getFont().deriveFont(Font.BOLD, 22f));
-
-        // ---- Middle: space for the map, then the details ----
-        // TODO: the map showing the guess marker and target marker goes here.
-        // Agree with P2 on one shared map panel and add it in the middle.
-        JPanel mapPlaceholder = new JPanel(new BorderLayout());
-        mapPlaceholder.setBorder(BorderFactory.createTitledBorder("Map"));
-        mapPlaceholder.add(new JLabel("Guess and target markers will be shown here",
-                SwingConstants.CENTER), BorderLayout.CENTER);
-
-        JPanel detailsPanel = new JPanel(new GridLayout(0, 1));
-        detailsPanel.setBorder(BorderFactory.createEmptyBorder(10, 20, 10, 20));
-        detailsPanel.add(targetLabel);
-        detailsPanel.add(guessLabel);
-        detailsPanel.add(distanceLabel);
-        detailsPanel.add(pointsLabel);
-
-        // ---- Bottom: the continue button ----
+        add(roundLabel, BorderLayout.PAGE_START);
         nextButton.addActionListener(e -> onNextRound.run());
-        JPanel buttonPanel = new JPanel(new FlowLayout());
-        buttonPanel.add(nextButton);
-
-        // ---- Put the parts together ----
-        setLayout(new BorderLayout());
-        add(roundLabel, BorderLayout.NORTH);
-
-        JPanel centerPanel = new JPanel(new BorderLayout());
-        centerPanel.add(mapPlaceholder, BorderLayout.CENTER);
-        centerPanel.add(detailsPanel, BorderLayout.SOUTH);
-        add(centerPanel, BorderLayout.CENTER);
-
-        add(buttonPanel, BorderLayout.SOUTH);
+        JPanel buttons = new JPanel(new FlowLayout());
+        buttons.add(nextButton);
+        add(buttons, BorderLayout.SOUTH);
     }
 
     /** Called automatically when the view model fires a change. */
@@ -79,7 +60,11 @@ public class RoundResultView extends JPanel implements PropertyChangeListener {
     public void propertyChange(PropertyChangeEvent evt) {
         if (RoundViewModel.ROUND_CHANGED.equals(evt.getPropertyName())) {
             // Swing components must only be changed on the Event Dispatch Thread.
-            SwingUtilities.invokeLater(this::refresh);
+            if (SwingUtilities.isEventDispatchThread()) {
+                refresh();
+            } else {
+                SwingUtilities.invokeLater(this::refresh);
+            }
         }
     }
 
