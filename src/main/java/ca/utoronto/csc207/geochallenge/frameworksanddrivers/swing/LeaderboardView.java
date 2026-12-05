@@ -41,34 +41,79 @@ public final class LeaderboardView extends JPanel {
     "Rank", "Player", "R1", "R2", "R3", "R4", "R5", "Total", "Time"
   };
 
+  /** Handles player actions originating from this screen. */
   private final LeaderboardController controller;
+
+  /** Holds the presenter output displayed by this screen. */
   private final LeaderboardViewModel viewModel;
+
+  /** Supplies the currently signed-in player's identity. */
   private final UserSession userSession;
+
+  /** Opens the destination selected by the player. */
   private final AppNavigator navigator;
+
+  /** Supplies the current date for daily challenge lookups. */
   private final Clock clock;
 
+  /** Challenge date used to query the leaderboard. */
   private LocalDate selectedDate;
+
+  /** Determines whether to show global or friends-only scores. */
   private LeaderboardScope selectedScope = LeaderboardScope.GLOBAL;
 
+  /** Heading displayed above the screen's contents. */
   private final JLabel titleLabel = new JLabel("Daily Leaderboard", SwingConstants.LEFT);
+
+  /** Displays the selected challenge date. */
   private final JLabel dateLabel = new JLabel("", SwingConstants.CENTER);
+
+  /** Selects the preceding challenge date. */
   private final JButton prevDayButton = new JButton("<");
+
+  /** Selects today's challenge date. */
   private final JButton todayButton = new JButton("Today");
+
+  /** Selects the following challenge date. */
   private final JButton nextDayButton = new JButton(">");
+
+  /** Selects the global rankings. */
   private final JButton globalButton = new JButton("Global");
+
+  /** Selects the friends-only rankings. */
   private final JButton friendsButton = new JButton("Friends");
 
+  /** Holds the values displayed in the table. */
   private final DefaultTableModel tableModel;
+
+  /** Displays the current rows and tracks the player's selection. */
   private final JTable table;
+
+  /** Displays loading, completion, or error feedback. */
   private final JLabel statusLabel = new JLabel(" ");
+
+  /** Displays the round breakdown for the selected player. */
   private final JLabel roundDetailLabel =
       new JLabel("Select a player row to view round distances.");
 
+  /** Reloads data for the current screen. */
   private final JButton refreshButton = new JButton("Refresh");
+
+  /** Opens friend management from the leaderboard. */
   private final JButton manageFriendsButton = new JButton("Manage Friends");
+
+  /** Returns to the home screen. */
   private final JButton homeButton = new JButton("Back to Home");
 
-  /** Builds the rankings screen with scope selection and friend-list navigation. */
+  /**
+   * Builds the rankings screen with scope selection and friend-list navigation.
+   *
+   * @param controller controller that handles actions from this screen
+   * @param viewModel supplies the presentation state for this screen
+   * @param userSession local session that holds the signed-in player's profile
+   * @param navigator handles navigation between application screens
+   * @param clock clock used to determine the current challenge date
+   */
   public LeaderboardView(
       LeaderboardController controller,
       LeaderboardViewModel viewModel,
@@ -199,7 +244,11 @@ public final class LeaderboardView extends JPanel {
     refresh(today());
   }
 
-  /** Opens the rankings for the challenge being reviewed. */
+  /**
+   * Opens the rankings for the challenge being reviewed.
+   *
+   * @param challengeDate date that identifies the daily challenge
+   */
   public void refresh(LocalDate challengeDate) {
     selectedDate = Objects.requireNonNull(challengeDate);
     loadCurrentLeaderboard();

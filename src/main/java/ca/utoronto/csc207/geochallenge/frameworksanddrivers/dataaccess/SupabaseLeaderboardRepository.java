@@ -35,7 +35,14 @@ public final class SupabaseLeaderboardRepository implements LeaderboardRepositor
   private final SupabaseRestClient restClient;
   private final FriendshipRepository friendshipRepository;
 
-  /** Connects authenticated leaderboard queries to Supabase and the friendship repository. */
+  /**
+   * Connects authenticated leaderboard queries to Supabase and the friendship repository.
+   *
+   * @param configuration Supabase project endpoint and publishable key
+   * @param httpTransport transport used to send requests to the provider
+   * @param sessionStore in-memory token store shared with authenticated requests
+   * @param friendshipRepository source of the player's accepted friendships
+   */
   public SupabaseLeaderboardRepository(
       SupabaseConfiguration configuration,
       HttpTransport httpTransport,
@@ -44,7 +51,12 @@ public final class SupabaseLeaderboardRepository implements LeaderboardRepositor
     this(new SupabaseRestClient(configuration, httpTransport, sessionStore), friendshipRepository);
   }
 
-  /** Uses the supplied REST client and friendship repository to fetch ranked results. */
+  /**
+   * Uses the supplied REST client and friendship repository to fetch ranked results.
+   *
+   * @param restClient authenticated client for the Supabase REST API
+   * @param friendshipRepository source of the player's accepted friendships
+   */
   public SupabaseLeaderboardRepository(
       SupabaseRestClient restClient, FriendshipRepository friendshipRepository) {
     this.restClient = Objects.requireNonNull(restClient, "REST client is required.");

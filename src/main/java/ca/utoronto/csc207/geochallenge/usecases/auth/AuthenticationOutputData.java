@@ -7,11 +7,20 @@ import java.util.Objects;
 public final class AuthenticationOutputData {
   private final PlayerProfile playerProfile;
 
-  /** Carries the signed-in player's public profile to the presenter. */
+  /**
+   * Carries the signed-in player's public profile to the presenter.
+   *
+   * @param playerProfile public profile of the authenticated player
+   */
   public AuthenticationOutputData(PlayerProfile playerProfile) {
     this.playerProfile = Objects.requireNonNull(playerProfile, "Player profile is required.");
   }
 
+  /**
+   * Returns the player profile.
+   *
+   * @return authenticated player's public profile
+   */
   public PlayerProfile getPlayerProfile() {
     return playerProfile;
   }

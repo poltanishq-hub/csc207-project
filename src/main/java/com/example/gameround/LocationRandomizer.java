@@ -49,7 +49,11 @@ public class LocationRandomizer {
     }
   }
 
-  /** Returns coordinates in [latitude, longitude] order. */
+  /**
+   * Returns coordinates in [latitude, longitude] order.
+   *
+   * @return a two-element array containing latitude followed by longitude in degrees
+   */
   public double[] generateLocation() {
 
     int width = landMap.getWidth();

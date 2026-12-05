@@ -18,6 +18,11 @@ abstract class AuthenticationInteractor<
     this.presenter = Objects.requireNonNull(presenter, "Presenter is required.");
   }
 
+  /**
+   * Validates the submitted credentials, presents the outcome, and clears the password.
+   *
+   * @param input submitted credentials, whose stored password is cleared when the attempt ends
+   */
   public final void execute(InputT input) {
     try {
       if (validateInput(input)) {

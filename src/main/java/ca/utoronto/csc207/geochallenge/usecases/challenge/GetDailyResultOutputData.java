@@ -10,11 +10,20 @@ import ca.utoronto.csc207.geochallenge.entities.DailyResult;
 public class GetDailyResultOutputData {
   private final DailyResult dailyResult;
 
-  /** Carries a completed daily result to the result presenter. */
+  /**
+   * Carries a completed daily result to the result presenter.
+   *
+   * @param dailyResult completed challenge with its round breakdown
+   */
   public GetDailyResultOutputData(DailyResult dailyResult) {
     this.dailyResult = dailyResult;
   }
 
+  /**
+   * Returns the daily result.
+   *
+   * @return completed challenge with its individual round results
+   */
   public DailyResult getDailyResult() {
     return dailyResult;
   }

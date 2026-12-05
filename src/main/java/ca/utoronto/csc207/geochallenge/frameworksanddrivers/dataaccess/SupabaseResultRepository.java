@@ -20,7 +20,13 @@ import java.util.UUID;
 public final class SupabaseResultRepository implements ResultRepository {
   private final SupabaseRestClient restClient;
 
-  /** Connects result persistence to an authenticated Supabase transport. */
+  /**
+   * Connects result persistence to an authenticated Supabase transport.
+   *
+   * @param configuration Supabase project endpoint and publishable key
+   * @param httpTransport transport used to send requests to the provider
+   * @param sessionStore in-memory token store shared with authenticated requests
+   */
   public SupabaseResultRepository(
       SupabaseConfiguration configuration,
       HttpTransport httpTransport,
@@ -28,7 +34,11 @@ public final class SupabaseResultRepository implements ResultRepository {
     this(new SupabaseRestClient(configuration, httpTransport, sessionStore));
   }
 
-  /** Uses the supplied REST client to save and retrieve daily results. */
+  /**
+   * Uses the supplied REST client to save and retrieve daily results.
+   *
+   * @param restClient authenticated client for the Supabase REST API
+   */
   public SupabaseResultRepository(SupabaseRestClient restClient) {
     this.restClient = Objects.requireNonNull(restClient, "REST client is required.");
   }

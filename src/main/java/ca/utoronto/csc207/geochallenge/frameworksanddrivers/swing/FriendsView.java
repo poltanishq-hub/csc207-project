@@ -31,25 +31,56 @@ import javax.swing.table.DefaultTableModel;
 public final class FriendsView extends JPanel {
   private static final String[] COLUMNS = {"Display Name", "Username"};
 
+  /** Handles player actions originating from this screen. */
   private final FriendsController controller;
+
+  /** Holds the presenter output displayed by this screen. */
   private final FriendsViewModel viewModel;
+
+  /** Supplies the currently signed-in player's identity. */
   private final UserSession userSession;
+
+  /** Opens the destination selected by the player. */
   private final AppNavigator navigator;
 
+  /** Heading displayed above the screen's contents. */
   private final JLabel titleLabel = new JLabel("Friends", SwingConstants.LEFT);
+
+  /** Input for a player's public username. */
   private final JTextField usernameField = new JTextField(18);
+
+  /** Submits a username to add to the current player's friends. */
   private final JButton addFriendButton = new JButton("Add Friend");
 
+  /** Holds the values displayed in the table. */
   private final DefaultTableModel tableModel;
+
+  /** Displays the current rows and tracks the player's selection. */
   private final JTable table;
+
+  /** Displays feedback about the current operation. */
   private final JLabel messageLabel = new JLabel(" ");
 
+  /** Removes the friend selected in the table. */
   private final JButton removeButton = new JButton("Remove Selected");
+
+  /** Opens the leaderboard screen. */
   private final JButton leaderboardButton = new JButton("Leaderboard");
+
+  /** Reloads data for the current screen. */
   private final JButton refreshButton = new JButton("Refresh");
+
+  /** Returns to the home screen. */
   private final JButton homeButton = new JButton("Back to Home");
 
-  /** Builds the signed-in player's Friends screen and binds its request and navigation actions. */
+  /**
+   * Builds the signed-in player's Friends screen and binds its request and navigation actions.
+   *
+   * @param controller controller that handles actions from this screen
+   * @param viewModel supplies the presentation state for this screen
+   * @param userSession local session that holds the signed-in player's profile
+   * @param navigator handles navigation between application screens
+   */
   public FriendsView(
       FriendsController controller,
       FriendsViewModel viewModel,

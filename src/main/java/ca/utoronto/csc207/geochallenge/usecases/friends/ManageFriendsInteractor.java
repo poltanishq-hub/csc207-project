@@ -11,7 +11,12 @@ public final class ManageFriendsInteractor implements ManageFriendsInputBoundary
   private final FriendshipRepository friendshipRepository;
   private final ManageFriendsOutputBoundary outputBoundary;
 
-  /** Connects friend-list operations to the repository and presenter. */
+  /**
+   * Connects friend-list operations to the repository and presenter.
+   *
+   * @param friendshipRepository source of the player's accepted friendships
+   * @param outputBoundary presenter that receives the result or a user-facing failure
+   */
   public ManageFriendsInteractor(
       FriendshipRepository friendshipRepository, ManageFriendsOutputBoundary outputBoundary) {
     this.friendshipRepository =

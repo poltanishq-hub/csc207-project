@@ -27,6 +27,9 @@ import org.jxmapviewer.viewer.WaypointPainter;
 /** Displays the interactive waypoint map using JXMapViewer. */
 public class MapServiceImplementation implements MapService {
 
+  /** Creates a map service ready to be initialized with {@link #loadMap()}. */
+  public MapServiceImplementation() {}
+
   private static final int MAXIMUM_ZOOM_LEVEL = 17;
 
   // Preserving your original starting map location.

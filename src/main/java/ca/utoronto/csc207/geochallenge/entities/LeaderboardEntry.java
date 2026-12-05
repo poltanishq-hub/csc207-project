@@ -20,7 +20,17 @@ public final class LeaderboardEntry {
   private final Instant completedAt;
   private final DailyResult dailyResult;
 
-  /** Creates a ranked entry and validates its summary against the daily result. */
+  /**
+   * Creates a ranked entry and validates its summary against the daily result.
+   *
+   * @param rank one-based position in the leaderboard
+   * @param userId ID of the player whose data is being accessed
+   * @param username public username that identifies the player
+   * @param displayName public name shown to other players
+   * @param totalScore sum of the points awarded across the five rounds
+   * @param completedAt instant when the player finished the challenge
+   * @param dailyResult completed challenge with its round breakdown
+   */
   public LeaderboardEntry(
       int rank,
       UUID userId,
@@ -51,7 +61,14 @@ public final class LeaderboardEntry {
     }
   }
 
-  /** Derives the ranked player's ID, total score, and completion time from the result. */
+  /**
+   * Derives the ranked player's ID, total score, and completion time from the result.
+   *
+   * @param rank one-based position in the leaderboard
+   * @param username public username that identifies the player
+   * @param displayName public name shown to other players
+   * @param dailyResult completed challenge with its round breakdown
+   */
   public LeaderboardEntry(int rank, String username, String displayName, DailyResult dailyResult) {
     this(
         rank,
@@ -70,34 +87,74 @@ public final class LeaderboardEntry {
     return value.trim();
   }
 
+  /**
+   * Returns the rank.
+   *
+   * @return one-based leaderboard position
+   */
   public int getRank() {
     return rank;
   }
 
+  /**
+   * Returns the user ID.
+   *
+   * @return player's stable account ID
+   */
   public UUID getUserId() {
     return userId;
   }
 
+  /**
+   * Returns the username.
+   *
+   * @return public username used to identify the player
+   */
   public String getUsername() {
     return username;
   }
 
+  /**
+   * Returns the display name.
+   *
+   * @return name shown to other players
+   */
   public String getDisplayName() {
     return displayName;
   }
 
+  /**
+   * Returns the total score.
+   *
+   * @return total points across the five rounds
+   */
   public int getTotalScore() {
     return totalScore;
   }
 
+  /**
+   * Returns the completed at.
+   *
+   * @return instant the player completed the challenge
+   */
   public Instant getCompletedAt() {
     return completedAt;
   }
 
+  /**
+   * Returns the daily result.
+   *
+   * @return completed challenge with its individual round results
+   */
   public DailyResult getDailyResult() {
     return dailyResult;
   }
 
+  /**
+   * Returns the round results.
+   *
+   * @return round outcomes in play order
+   */
   public List<RoundResult> getRoundResults() {
     return dailyResult.getRoundResults();
   }

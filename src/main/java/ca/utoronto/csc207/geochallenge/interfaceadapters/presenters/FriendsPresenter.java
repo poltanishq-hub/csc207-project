@@ -14,7 +14,11 @@ import java.util.Objects;
 public final class FriendsPresenter implements ManageFriendsOutputBoundary {
   private final FriendsViewModel viewModel;
 
-  /** Connects friendship and request updates to the Friends screen model. */
+  /**
+   * Connects friendship and request updates to the Friends screen model.
+   *
+   * @param viewModel supplies the presentation state for this screen
+   */
   public FriendsPresenter(FriendsViewModel viewModel) {
     this.viewModel = Objects.requireNonNull(viewModel, "View model is required.");
   }

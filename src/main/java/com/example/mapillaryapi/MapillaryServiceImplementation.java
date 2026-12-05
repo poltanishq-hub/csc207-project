@@ -101,6 +101,11 @@ public class MapillaryServiceImplementation {
    * <p>Metadata request timeout: 8 seconds. Thumbnail download timeout: 60 seconds.
    *
    * <p>Returns null if no usable image is found.
+   *
+   * @param latitude latitude in degrees, from -90 to 90
+   * @param longitude longitude in degrees, from -180 to 180
+   * @return the decoded thumbnail, or {@code null} if no usable image is available
+   * @throws Exception if the request fails or the provider response cannot be processed
    */
   public BufferedImage getImage(double latitude, double longitude) throws Exception {
 
@@ -123,7 +128,13 @@ public class MapillaryServiceImplementation {
     return loadImage(requestUrl, null);
   }
 
-  /** Downloads the image for the given Mapillary image ID. */
+  /**
+   * Downloads the image for the given Mapillary image ID.
+   *
+   * @param imageId Mapillary identifier of the image to retrieve
+   * @return the decoded thumbnail, or {@code null} if no usable image is available
+   * @throws Exception if the request fails or the provider response cannot be processed
+   */
   public BufferedImage getImage(String imageId) throws Exception {
     String url =
         graphEndpoint.toString()
@@ -390,7 +401,11 @@ public class MapillaryServiceImplementation {
   // GET IMAGE LOCATION
   // --------------------------------------------------
 
-  /** Returns [latitude, longitude] for the last successfully downloaded image. */
+  /**
+   * Returns [latitude, longitude] for the last successfully downloaded image.
+   *
+   * @return a copy of the last image's latitude and longitude, or {@code null} if unavailable
+   */
   public double[] getImageLocation() {
 
     double[] currentLocation = imageLocation;

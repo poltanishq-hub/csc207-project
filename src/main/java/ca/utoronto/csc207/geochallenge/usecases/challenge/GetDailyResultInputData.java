@@ -11,16 +11,31 @@ public class GetDailyResultInputData {
   private final UUID userId;
   private final LocalDate date;
 
-  /** Identifies the player and challenge date whose result should be retrieved. */
+  /**
+   * Identifies the player and challenge date whose result should be retrieved.
+   *
+   * @param userId ID of the player whose data is being accessed
+   * @param date date that identifies the daily challenge
+   */
   public GetDailyResultInputData(UUID userId, LocalDate date) {
     this.userId = userId;
     this.date = date;
   }
 
+  /**
+   * Returns the user ID.
+   *
+   * @return player's stable account ID
+   */
   public UUID getUserId() {
     return userId;
   }
 
+  /**
+   * Returns the date.
+   *
+   * @return date of the daily challenge
+   */
   public LocalDate getDate() {
     return date;
   }

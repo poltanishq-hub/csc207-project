@@ -25,30 +25,76 @@ import javax.swing.SwingWorker;
 public final class HomeView extends JPanel {
   private static final ZoneId CHALLENGE_ZONE = ZoneId.of("America/Toronto");
 
+  /** Handles player actions originating from this screen. */
   private final AuthController controller;
+
+  /** Supplies the currently signed-in player's identity. */
   private final UserSession userSession;
+
+  /** Supplies the current date for daily challenge lookups. */
   private final Clock clock;
+
+  /** Opens the destination selected by the player. */
   private final AppNavigator navigator;
+
+  /** Looks up whether the player has finished the selected daily challenge. */
   private final BiPredicate<UUID, LocalDate> hasCompleted;
+
+  /** Loads the player's daily completion status in the background. */
   private SwingWorker<Boolean, Void> statusWorker;
+
+  /** Challenge date currently shown on the home screen. */
   private LocalDate displayedDate;
+
+  /** Indicates that the play button should retry the completion lookup. */
   private boolean retryStatus;
+
+  /** Greets the signed-in player. */
   private final JLabel welcomeLabel = new JLabel();
+
+  /** Displays the selected challenge date. */
   private final JLabel dateLabel = new JLabel();
+
+  /** Displays whether the current daily challenge is complete. */
   private final JLabel completionLabel = new JLabel();
+
+  /** Displays loading, completion, or error feedback. */
   private final JLabel statusLabel = new JLabel(" ");
+
+  /** Opens the daily challenge or its saved results. */
   private final JButton playButton = new JButton("Play today's challenge");
+
+  /** Opens the leaderboard screen. */
   private final JButton leaderboardButton = new JButton("Leaderboards");
+
+  /** Opens the player's friends list. */
   private final JButton friendsButton = new JButton("Friends");
+
+  /** Ends the current player's session. */
   private final JButton logoutButton = new JButton("Log out");
 
-  /** Builds a home screen with a play action for the signed-in player. */
+  /**
+   * Builds a home screen with a play action for the signed-in player.
+   *
+   * @param controller controller that handles actions from this screen
+   * @param userSession local session that holds the signed-in player's profile
+   * @param clock clock used to determine the current challenge date
+   * @param playChallenge action invoked when the player opens today's challenge
+   */
   public HomeView(
       AuthController controller, UserSession userSession, Clock clock, Runnable playChallenge) {
     this(controller, userSession, clock, playChallenge, null);
   }
 
-  /** Builds a home screen with play and navigation actions. */
+  /**
+   * Builds a home screen with play and navigation actions.
+   *
+   * @param controller controller that handles actions from this screen
+   * @param userSession local session that holds the signed-in player's profile
+   * @param clock clock used to determine the current challenge date
+   * @param playChallenge action invoked when the player opens today's challenge
+   * @param navigator handles navigation between application screens
+   */
   public HomeView(
       AuthController controller,
       UserSession userSession,
@@ -58,7 +104,16 @@ public final class HomeView extends JPanel {
     this(controller, userSession, clock, playChallenge, navigator, null);
   }
 
-  /** Builds a home screen that can check whether the player has completed today's challenge. */
+  /**
+   * Builds a home screen that can check whether the player has completed today's challenge.
+   *
+   * @param controller controller that handles actions from this screen
+   * @param userSession local session that holds the signed-in player's profile
+   * @param clock clock used to determine the current challenge date
+   * @param playChallenge action invoked when the player opens today's challenge
+   * @param navigator handles navigation between application screens
+   * @param hasCompleted lookup for whether a player has finished the challenge on a given date
+   */
   public HomeView(
       AuthController controller,
       UserSession userSession,

@@ -22,14 +22,29 @@ import javax.swing.table.DefaultTableModel;
  * ResultViewModel and forwards button clicks.
  */
 public class FinalResultView extends JPanel implements PropertyChangeListener {
+  /** Holds the presenter output displayed by this screen. */
   private final ResultViewModel viewModel;
 
+  /** Heading displayed above the screen's contents. */
   private final JLabel titleLabel = new JLabel("Daily Challenge Results", SwingConstants.CENTER);
+
+  /** Displays the player's total points and maximum daily score. */
   private final JLabel totalLabel = new JLabel("", SwingConstants.CENTER);
+
+  /** Displays feedback about the current operation. */
   private final JLabel messageLabel = new JLabel("", SwingConstants.CENTER);
+
+  /** Holds the values displayed in the table. */
   private final DefaultTableModel tableModel;
 
-  /** Opens comparisons for the day on which this result was scored. */
+  /**
+   * Opens comparisons for the day on which this result was scored.
+   *
+   * @param viewModel supplies the presentation state for this screen
+   * @param challengeDate date that identifies the daily challenge
+   * @param onLeaderboard action that opens the leaderboard for the completed challenge date
+   * @param onHome action that returns to the home screen
+   */
   public FinalResultView(
       ResultViewModel viewModel,
       LocalDate challengeDate,

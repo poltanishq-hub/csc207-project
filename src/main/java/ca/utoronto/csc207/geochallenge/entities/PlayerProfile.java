@@ -14,7 +14,13 @@ public final class PlayerProfile {
   private final String username;
   private final String displayName;
 
-  /** Creates a public player identity from its ID, username, and display name. */
+  /**
+   * Creates a public player identity from its ID, username, and display name.
+   *
+   * @param userId ID of the player whose data is being accessed
+   * @param username public username that identifies the player
+   * @param displayName public name shown to other players
+   */
   public PlayerProfile(UUID userId, String username, String displayName) {
     this.userId = Objects.requireNonNull(userId, "User ID is required.");
     this.username = requireNonBlank(username, "Username is required.");
@@ -28,14 +34,29 @@ public final class PlayerProfile {
     return value.trim();
   }
 
+  /**
+   * Returns the user ID.
+   *
+   * @return player's stable account ID
+   */
   public UUID getUserId() {
     return userId;
   }
 
+  /**
+   * Returns the username.
+   *
+   * @return public username used to identify the player
+   */
   public String getUsername() {
     return username;
   }
 
+  /**
+   * Returns the display name.
+   *
+   * @return name shown to other players
+   */
   public String getDisplayName() {
     return displayName;
   }

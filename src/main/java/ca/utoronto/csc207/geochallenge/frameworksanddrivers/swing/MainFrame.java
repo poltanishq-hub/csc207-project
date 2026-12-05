@@ -19,13 +19,28 @@ import javax.swing.SwingUtilities;
 
 /** The single application window that switches focused panels using a {@link CardLayout}. */
 public final class MainFrame extends JFrame implements AppNavigator {
+  /** Chooses the visible panel in the card container. */
   private final CardLayout cardLayout = new CardLayout();
+
+  /** Contains the panels managed by the card layout. */
   private final JPanel cards = new JPanel(cardLayout);
+
+  /** Refreshes completion status when the home screen opens. */
   private final Runnable homeRefresh;
+
+  /** Loads rankings when the leaderboard opens. */
   private final Runnable leaderboardRefresh;
+
+  /** Loads rankings for the date of a completed game. */
   private final Consumer<LocalDate> resultLeaderboardRefresh;
+
+  /** Reloads friendships when the Friends screen opens. */
   private final Runnable friendsRefresh;
+
+  /** Panel for the active game, removed when the player leaves. */
   private JPanel gameCard;
+
+  /** Creates the game panel and binds its navigation callbacks. */
   private BiFunction<Runnable, Consumer<LocalDate>, JPanel> gameFactory = GameComposition::practice;
 
   /** Temporary constructor retained until full composition root wiring. */
@@ -42,7 +57,13 @@ public final class MainFrame extends JFrame implements AppNavigator {
         () -> {});
   }
 
-  /** Creates a navigation-capable frame from the focused account-access panels. */
+  /**
+   * Creates a navigation-capable frame from the focused account-access panels.
+   *
+   * @param loginView panel for signing in
+   * @param registerView panel for creating an account
+   * @param homeView panel shown after successful authentication
+   */
   public MainFrame(LoginView loginView, RegisterView registerView, HomeView homeView) {
     this(
         loginView,
@@ -56,7 +77,15 @@ public final class MainFrame extends JFrame implements AppNavigator {
         () -> {});
   }
 
-  /** Creates a navigation-capable frame including leaderboard and friends panels. */
+  /**
+   * Creates a navigation-capable frame including leaderboard and friends panels.
+   *
+   * @param loginView panel for signing in
+   * @param registerView panel for creating an account
+   * @param homeView panel shown after successful authentication
+   * @param leaderboardView panel for comparing daily scores
+   * @param friendsView panel for managing the current player's friends
+   */
   public MainFrame(
       LoginView loginView,
       RegisterView registerView,
@@ -75,7 +104,16 @@ public final class MainFrame extends JFrame implements AppNavigator {
         friendsView::refresh);
   }
 
-  /** Builds the application window and registers the factory for opening a game. */
+  /**
+   * Builds the application window and registers the factory for opening a game.
+   *
+   * @param login panel for signing in
+   * @param register panel for creating an account
+   * @param home home panel for the signed-in player
+   * @param leaderboard rankings panel
+   * @param friends panel that manages the current player’s friendships
+   * @param gameFactory builds a game panel with home and leaderboard navigation callbacks
+   */
   public MainFrame(
       LoginView login,
       RegisterView register,

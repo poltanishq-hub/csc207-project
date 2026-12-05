@@ -17,7 +17,11 @@ import java.util.List;
 public class ChallengePresenter implements GetDailyResultOutputBoundary {
   private final ResultViewModel resultViewModel;
 
-  /** Connects daily result output to the final summary model. */
+  /**
+   * Connects daily result output to the final summary model.
+   *
+   * @param resultViewModel model observed by the final results screen
+   */
   public ChallengePresenter(ResultViewModel resultViewModel) {
     this.resultViewModel = resultViewModel;
   }

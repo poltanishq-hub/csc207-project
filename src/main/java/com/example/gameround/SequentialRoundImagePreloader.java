@@ -6,35 +6,70 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 
-/** Loads round images in order, retrying unsuccessful searches with backoff. */
+/**
+ * Loads round images in order, retrying unsuccessful searches with backoff.
+ *
+ * @param <T> type of image result produced by a successful search
+ */
 public final class SequentialRoundImagePreloader<T> {
 
-  /** Searches one batch of candidate images for a round. */
+  /**
+   * Searches one batch of candidate images for a round.
+   *
+   * @param <T> type of image result produced by a successful search
+   */
   @FunctionalInterface
   public interface BatchSearch<T> {
-    /** Returns the next image found for the numbered round. */
+    /**
+     * Returns the next image found for the numbered round.
+     *
+     * @param roundNumber one-based round number
+     * @return image result for the round, or {@code null} if the batch found no usable image
+     * @throws Exception if the image search fails
+     */
     T search(int roundNumber) throws Exception;
   }
 
   /** Waits between successive image searches. */
   @FunctionalInterface
   public interface Sleeper {
-    /** Waits for the specified retry delay. */
+    /**
+     * Waits for the specified retry delay.
+     *
+     * @param milliseconds length of the pause in milliseconds
+     * @throws InterruptedException if the waiting thread is interrupted
+     */
     void sleep(long milliseconds) throws InterruptedException;
   }
 
   /** Receives details of an unsuccessful batch before the next attempt. */
   @FunctionalInterface
   public interface RetryListener {
-    /** Reports the failed batch and the delay before retrying it. */
+    /**
+     * Reports the failed batch and the delay before retrying it.
+     *
+     * @param roundNumber one-based round number
+     * @param failedBatchNumber number of unsuccessful batches for this round, starting at one
+     * @param failure exception raised by the failed search attempt
+     * @param nextDelayMilliseconds pause in milliseconds before the next search attempt
+     */
     void onRetry(
         int roundNumber, int failedBatchNumber, Exception failure, long nextDelayMilliseconds);
   }
 
-  /** Receives each successfully loaded round in sequence. */
+  /**
+   * Receives each successfully loaded round in sequence.
+   *
+   * @param <T> type of image result produced by a successful search
+   */
   @FunctionalInterface
   public interface RoundReady<T> {
-    /** Publishes the loaded result for the numbered round. */
+    /**
+     * Publishes the loaded result for the numbered round.
+     *
+     * @param roundNumber one-based round number
+     * @param result loaded image result for the numbered round
+     */
     void accept(int roundNumber, T result);
   }
 
@@ -45,7 +80,16 @@ public final class SequentialRoundImagePreloader<T> {
   private final long initialRetryDelayMilliseconds;
   private final long maximumRetryDelayMilliseconds;
 
-  /** Configures the image search, retry callbacks, and limits on the retry delay. */
+  /**
+   * Configures the image search, retry callbacks, and limits on the retry delay.
+   *
+   * @param batchSearch operation that searches one batch of candidate images
+   * @param sleeper operation used to wait between failed search attempts
+   * @param retryListener receives the attempt number and delay after a failed batch
+   * @param initialRetryDelayMilliseconds positive delay after the first failed batch, in
+   *     milliseconds
+   * @param maximumRetryDelayMilliseconds upper bound on the retry delay, in milliseconds
+   */
   public SequentialRoundImagePreloader(
       BatchSearch<T> batchSearch,
       Sleeper sleeper,
@@ -79,6 +123,11 @@ public final class SequentialRoundImagePreloader<T> {
    *
    * <p>One call to batchSearch.search() represents one batch of 25 candidate-location attempts in
    * GeoChallenge.
+   *
+   * @param roundNumber one-based round number
+   * @param cancelled predicate checked between attempts and before publishing an image
+   * @return the first non-null image result for this round
+   * @throws InterruptedException if loading is cancelled or the thread is interrupted
    */
   public T loadRoundUntilSuccess(int roundNumber, BooleanSupplier cancelled)
       throws InterruptedException {
@@ -142,6 +191,11 @@ public final class SequentialRoundImagePreloader<T> {
    *
    * <p>A later round cannot start until the current round has successfully loaded and been
    * published.
+   *
+   * @param rounds positive round numbers in strictly increasing order
+   * @param cancelled predicate checked between attempts and before publishing an image
+   * @param roundReady callback that receives each image before the next round starts loading
+   * @throws InterruptedException if loading is cancelled or the thread is interrupted
    */
   public void preloadSequentially(
       List<Integer> rounds, BooleanSupplier cancelled, RoundReady<T> roundReady)

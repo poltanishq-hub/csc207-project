@@ -27,7 +27,13 @@ public final class BrowserGuessMap implements GuessMap {
   private GeoPoint guess;
   private GeoPoint revealed;
 
-  /** Starts a loopback map server on the default game port and registers the selection callback. */
+  /**
+   * Starts a loopback map server on the default game port and registers the selection callback.
+   *
+   * @param browserKey Google Maps JavaScript API key used by the map page
+   * @param onSelection callback invoked when the player selects a guess
+   * @throws IOException if the map page cannot be loaded or the loopback server cannot start
+   */
   public BrowserGuessMap(String browserKey, Runnable onSelection) throws IOException {
     this(browserKey, onSelection, 8080);
   }

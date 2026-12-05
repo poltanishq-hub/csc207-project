@@ -25,7 +25,13 @@ public final class SupabaseRestClient {
   private final SupabaseSessionStore sessionStore;
   private final ObjectMapper objectMapper;
 
-  /** Creates an authenticated REST client with the default JSON mapper. */
+  /**
+   * Creates an authenticated REST client with the default JSON mapper.
+   *
+   * @param configuration Supabase project endpoint and publishable key
+   * @param httpTransport transport used to send requests to the provider
+   * @param sessionStore in-memory token store shared with authenticated requests
+   */
   public SupabaseRestClient(
       SupabaseConfiguration configuration,
       HttpTransport httpTransport,
@@ -33,7 +39,14 @@ public final class SupabaseRestClient {
     this(configuration, httpTransport, sessionStore, new ObjectMapper());
   }
 
-  /** Creates an authenticated REST client with the supplied transport and JSON mapper. */
+  /**
+   * Creates an authenticated REST client with the supplied transport and JSON mapper.
+   *
+   * @param configuration Supabase project endpoint and publishable key
+   * @param httpTransport transport used to send requests to the provider
+   * @param sessionStore in-memory token store shared with authenticated requests
+   * @param objectMapper JSON mapper shared by the REST client's readers and writers
+   */
   public SupabaseRestClient(
       SupabaseConfiguration configuration,
       HttpTransport httpTransport,
@@ -45,13 +58,25 @@ public final class SupabaseRestClient {
     this.objectMapper = Objects.requireNonNull(objectMapper, "Object mapper is required.");
   }
 
-  /** Sends an authenticated GET request to the given path and query. */
+  /**
+   * Sends an authenticated GET request to the given path and query.
+   *
+   * @param pathAndQuery endpoint path relative to the project URL, including any query parameters
+   * @return the server's status code and response body
+   */
   public HttpResponseData get(String pathAndQuery) {
     HttpRequest request = authenticatedBuilder(pathAndQuery).GET().build();
     return send(request);
   }
 
-  /** Posts a JSON body with an optional PostgREST response preference. */
+  /**
+   * Posts a JSON body with an optional PostgREST response preference.
+   *
+   * @param pathAndQuery endpoint path relative to the project URL, including any query parameters
+   * @param jsonBody JSON payload to send to PostgREST
+   * @param preferHeader optional value for the PostgREST {@code Prefer} header
+   * @return the server's status code and response body
+   */
   public HttpResponseData post(String pathAndQuery, String jsonBody, String preferHeader) {
     HttpRequest.Builder builder =
         authenticatedBuilder(pathAndQuery).header("Content-Type", "application/json");
@@ -62,13 +87,23 @@ public final class SupabaseRestClient {
     return send(request);
   }
 
-  /** Deletes the rows matching the supplied path and query. */
+  /**
+   * Deletes the rows matching the supplied path and query.
+   *
+   * @param pathAndQuery endpoint path relative to the project URL, including any query parameters
+   * @return the server's status code and response body
+   */
   public HttpResponseData delete(String pathAndQuery) {
     HttpRequest request = authenticatedBuilder(pathAndQuery).DELETE().build();
     return send(request);
   }
 
-  /** Parses the response body as a JSON tree. */
+  /**
+   * Parses the response body as a JSON tree.
+   *
+   * @param body HTTP response body
+   * @return the parsed JSON response
+   */
   public JsonNode readTree(String body) {
     try {
       return objectMapper.readTree(body);
@@ -77,17 +112,31 @@ public final class SupabaseRestClient {
     }
   }
 
-  /** Returns the mapper used to construct and read REST payloads. */
+  /**
+   * Returns the mapper used to construct and read REST payloads.
+   *
+   * @return the JSON mapper used by this client
+   */
   public ObjectMapper objectMapper() {
     return objectMapper;
   }
 
-  /** Returns whether the response has a successful HTTP status. */
+  /**
+   * Returns whether the response has a successful HTTP status.
+   *
+   * @param response HTTP response whose status code is checked
+   * @return whether the HTTP status code is in the 200–299 range
+   */
   public static boolean isSuccess(HttpResponseData response) {
     return response.getStatusCode() >= 200 && response.getStatusCode() < 300;
   }
 
-  /** Encodes a value for use in a REST query parameter. */
+  /**
+   * Encodes a value for use in a REST query parameter.
+   *
+   * @param value text to encode as a query parameter
+   * @return the UTF-8 form-encoded parameter value
+   */
   public static String encode(String value) {
     return URLEncoder.encode(value, StandardCharsets.UTF_8);
   }

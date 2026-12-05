@@ -26,8 +26,13 @@ public final class ChallengeTarget {
           new ChallengeTarget(
               "vancouver-burrard", "Burrard Street, Vancouver", 49.2845, -123.1202));
 
+  /** Stable catalogue identifier persisted with the round result. */
   public final String id;
+
+  /** Location name displayed when the target is revealed. */
   public final String name;
+
+  /** Approximate coordinates around which the photo provider searches. */
   public final GeoPoint searchPoint;
 
   private ChallengeTarget(String id, String name, double latitude, double longitude) {
@@ -36,14 +41,24 @@ public final class ChallengeTarget {
     this.searchPoint = new GeoPoint(latitude, longitude);
   }
 
-  /** Selects the same five shuffled targets for every player on the given date. */
+  /**
+   * Selects the same five shuffled targets for every player on the given date.
+   *
+   * @param date date that identifies the daily challenge
+   * @return the five targets in play order for that date
+   */
   public static List<ChallengeTarget> forDate(LocalDate date) {
     List<ChallengeTarget> targets = new ArrayList<>(CATALOGUE);
     Collections.shuffle(targets, new Random(date.toEpochDay()));
     return List.copyOf(targets.subList(0, 5));
   }
 
-  /** Resolves a saved target ID to its display name, falling back to the ID. */
+  /**
+   * Resolves a saved target ID to its display name, falling back to the ID.
+   *
+   * @param id stable identifier of the challenge target
+   * @return the catalogue name, or the supplied ID when it is unknown
+   */
   public static String displayName(String id) {
     return CATALOGUE.stream()
         .filter(target -> target.id.equals(id))

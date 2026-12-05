@@ -21,7 +21,13 @@ public final class DailyGameSession {
   private final List<RoundResult> rounds = new ArrayList<>();
   private DailyResult completed;
 
-  /** Starts the player's session for the daily targets selected using the supplied clock. */
+  /**
+   * Starts the player's session for the daily targets selected using the supplied clock.
+   *
+   * @param player ID of the player taking the daily challenge
+   * @param clock clock used to pin the Toronto challenge date and timestamp completion
+   * @param results repository used to look up and save completed challenges
+   */
   public DailyGameSession(UUID player, Clock clock, ResultRepository results) {
     this.player = player;
     this.clock = clock;
@@ -30,17 +36,34 @@ public final class DailyGameSession {
     targets = ChallengeTarget.forDate(date);
   }
 
-  /** Looks up the player's previously saved result for this challenge date. */
+  /**
+   * Looks up the player's previously saved result for this challenge date.
+   *
+   * @return the saved result, or empty if the player has not completed this challenge
+   */
   public Optional<DailyResult> savedResult() {
     return results.resultFor(player, date);
   }
 
-  /** Returns the target for a one-based round number. */
+  /**
+   * Returns the target for a one-based round number.
+   *
+   * @param round one-based round number
+   * @return the catalogue entry for the requested round
+   */
   public ChallengeTarget target(int round) {
     return targets.get(round - 1);
   }
 
-  /** Records a guess or missed round and completes the result after the final round. */
+  /**
+   * Records a guess or missed round and completes the result after the final round.
+   *
+   * @param round one-based round number
+   * @param guess selected point, or {@code null} for a missed guess
+   * @param photoLocation actual capture coordinates used to score a submitted guess
+   * @return the recorded guess, distance and score, or a zero-point missed round
+   * @throws IllegalStateException if the round is repeated, skipped, or follows the final round
+   */
   public RoundResult finishRound(int round, GeoPoint guess, GeoPoint photoLocation) {
     if (round != rounds.size() + 1 || round > targets.size()) {
       throw new IllegalStateException("Rounds must be recorded once, in order.");
@@ -61,12 +84,22 @@ public final class DailyGameSession {
     return result;
   }
 
-  /** Converts the distance in kilometres to round points using exponential decay. */
+  /**
+   * Converts the distance in kilometres to round points using exponential decay.
+   *
+   * @param distanceKm great-circle distance in kilometres
+   * @return points rounded to the nearest integer, up to 5000 for a nonnegative distance
+   */
   public static int scoreForDistance(double distanceKm) {
     return (int) Math.round(5000 * Math.exp(-distanceKm / 2000.0));
   }
 
-  /** Saves the completed result or recovers the result already stored for that day. */
+  /**
+   * Saves the completed result or recovers the result already stored for that day.
+   *
+   * @return the persisted result for this player and challenge date
+   * @throws IllegalStateException if the challenge is incomplete
+   */
   public DailyResult save() {
     if (completed == null) {
       throw new IllegalStateException("Challenge is incomplete.");

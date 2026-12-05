@@ -25,7 +25,13 @@ import java.util.UUID;
 public final class SupabaseFriendshipRepository implements FriendshipRepository {
   private final SupabaseRestClient restClient;
 
-  /** Connects friendship persistence to an authenticated Supabase transport. */
+  /**
+   * Connects friendship persistence to an authenticated Supabase transport.
+   *
+   * @param configuration Supabase project endpoint and publishable key
+   * @param httpTransport transport used to send requests to the provider
+   * @param sessionStore in-memory token store shared with authenticated requests
+   */
   public SupabaseFriendshipRepository(
       SupabaseConfiguration configuration,
       HttpTransport httpTransport,
@@ -33,7 +39,11 @@ public final class SupabaseFriendshipRepository implements FriendshipRepository 
     this(new SupabaseRestClient(configuration, httpTransport, sessionStore));
   }
 
-  /** Uses the supplied REST client to manage friendships. */
+  /**
+   * Uses the supplied REST client to manage friendships.
+   *
+   * @param restClient authenticated client for the Supabase REST API
+   */
   public SupabaseFriendshipRepository(SupabaseRestClient restClient) {
     this.restClient = Objects.requireNonNull(restClient, "REST client is required.");
   }
