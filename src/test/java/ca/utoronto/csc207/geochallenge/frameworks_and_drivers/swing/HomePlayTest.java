@@ -6,6 +6,7 @@ import ca.utoronto.csc207.geochallenge.interface_adapters.controllers.AuthContro
 import org.junit.jupiter.api.Test;
 
 import javax.swing.JButton;
+import javax.swing.JLabel;
 import javax.swing.SwingUtilities;
 import java.awt.Component;
 import java.awt.Container;
@@ -25,6 +26,7 @@ import java.util.function.BiPredicate;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class HomePlayTest {
     @Test
@@ -45,6 +47,18 @@ class HomePlayTest {
     }
 
     @Test
+    void homeShowsCompletedStatusOnFirstVisitWhenTodaysResultAlreadyExists() throws Exception {
+        HomeView home = onEdt(() -> home(UUID.randomUUID(), (id, date) -> true, new AtomicInteger()));
+        JButton action = onEdt(() -> findPrimaryButton(home));
+        awaitReady(action);
+        onEdt(() -> {
+            assertTrue(showsMessage(home, "Today's challenge is complete."));
+            assertEquals("View today's results", action.getText());
+            return null;
+        });
+    }
+
+    @Test
     void returningHomeAfterCompletionChangesPlayToViewResults() throws Exception {
         UUID player = UUID.randomUUID();
         AtomicBoolean completed = new AtomicBoolean();
@@ -59,6 +73,7 @@ class HomePlayTest {
         JButton action = onEdt(() -> findPrimaryButton(home));
         awaitReady(action);
         onEdt(() -> {
+            assertTrue(showsMessage(home, "Today's challenge is incomplete."));
             assertEquals("Play today's challenge", action.getText());
             completed.set(true);
             home.refresh();
@@ -66,6 +81,7 @@ class HomePlayTest {
         });
         awaitReady(action);
         onEdt(() -> {
+            assertTrue(showsMessage(home, "Today's challenge is complete."));
             assertEquals("View today's results", action.getText());
             assertEquals(0, launches.get());
             action.doClick(0);
@@ -134,5 +150,17 @@ class HomePlayTest {
             }
         }
         return null;
+    }
+
+    private static boolean showsMessage(Container parent, String text) {
+        for (Component child : parent.getComponents()) {
+            if (child instanceof JLabel && child.isVisible() && text.equals(((JLabel) child).getText())) {
+                return true;
+            }
+            if (child instanceof Container && child.isVisible() && showsMessage((Container) child, text)) {
+                return true;
+            }
+        }
+        return false;
     }
 }
