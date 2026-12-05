@@ -101,9 +101,11 @@ public final class SupabaseLeaderboardRepository implements LeaderboardRepositor
         }
 
         List<LeaderboardEntry> entries = new ArrayList<>(rows.size());
-        for (int i = 0; i < rows.size(); i++) {
-            JsonNode row = rows.get(i);
-            entries.add(parseEntry(i + 1, row));
+        for (JsonNode row : rows) {
+            // Older deployments can still return daily totals with only some rounds saved.
+            JsonNode rounds = row.path("round_results");
+            if (rounds.isArray() && rounds.size() < 5) continue;
+            entries.add(parseEntry(entries.size() + 1, row));
         }
         return Collections.unmodifiableList(entries);
     }

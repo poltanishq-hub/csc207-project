@@ -208,22 +208,19 @@ select
     dr.challenge_date,
     dr.total_score,
     dr.completed_at,
-    (
-        select coalesce(json_agg(
-            json_build_object(
-                'round_number', rr.round_number,
-                'location_id', rr.location_id,
-                'guess_lat', rr.guess_lat,
-                'guess_lon', rr.guess_lon,
-                'distance_km', rr.distance_km,
-                'score', rr.score
-            ) order by rr.round_number asc
-        ), '[]'::json)
-        from public.geochallenge_round_results rr
-        where rr.daily_result_id = dr.id
-    ) as round_results
+    json_agg(json_build_object(
+        'round_number', rr.round_number,
+        'location_id', rr.location_id,
+        'guess_lat', rr.guess_lat,
+        'guess_lon', rr.guess_lon,
+        'distance_km', rr.distance_km,
+        'score', rr.score
+    ) order by rr.round_number) as round_results
 from public.geochallenge_daily_results dr
-join public.geochallenge_profiles p on dr.user_id = p.user_id;
+join public.geochallenge_profiles p on dr.user_id = p.user_id
+join public.geochallenge_round_results rr on rr.daily_result_id = dr.id
+group by dr.id, p.user_id
+having count(*) = 5;
 
 -- ============================================================================
 -- 6. PERMISSIONS
