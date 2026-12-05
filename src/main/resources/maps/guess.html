@@ -7,8 +7,14 @@
   <style>
     body { margin: 0; font: 1rem system-ui, sans-serif; color: #172f42; display: flex; flex-direction: column; height: 100vh; }
     header { padding: .85rem 1.2rem; } #map { flex: 1; }
-    .pin { position: absolute; transform: translate(-50%, -50%); background: white; color: #163a57;
-      border: 2px solid currentColor; border-radius: 50%; padding: 0 4px; font: bold 18px system-ui; }
+    .pin { position: absolute; box-sizing: border-box; pointer-events: none; display: grid;
+      place-items: center; border: 2px solid white; box-shadow: 0 1px 4px #24344799; }
+    .guess-pin { width: 24px; height: 24px; margin-top: -24px; background: #12668a;
+      border-radius: 50% 50% 50% 0; transform-origin: bottom left; transform: rotate(-45deg); }
+    .guess-pin::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: white; }
+    .target-pin { width: 21px; height: 21px; border-radius: 50%; background: #ab3d1e;
+      transform: translate(-50%, -50%); }
+    .target-pin::after { content: ''; width: 7px; height: 7px; border: 2px solid white; border-radius: 50%; }
   </style>
 </head>
 <body>
@@ -28,17 +34,17 @@ window.gm_authFailure = mapError;
 window.addEventListener('offline', mapError);
 window.initMap = () => initializeMap().catch(mapError);
 async function initializeMap() {
-  const {Map, OverlayView, RenderingType} = await google.maps.importLibrary('maps');
+  const {Map, OverlayView, Polyline, RenderingType} = await google.maps.importLibrary('maps');
   const world = {lat: 15, lng: 0};
   const map = new Map(document.getElementById('map'), {
     center: world, zoom: 2, renderingType: RenderingType.RASTER, streetViewControl: false, clickableIcons: false
   });
   class Pin extends OverlayView {
-    constructor(symbol, label) {
+    constructor(style, label) {
       super();
       this.node = document.createElement('span');
-      this.node.className = 'pin';
-      this.node.textContent = symbol;
+      this.node.className = 'pin ' + style;
+      this.node.setAttribute('role', 'img');
       this.node.title = label;
       this.node.setAttribute('aria-label', label);
     }
@@ -51,7 +57,7 @@ async function initializeMap() {
       if (this.getMap()) this.draw();
       else this.setMap(map);
     }
-    onAdd() { this.getPanes().overlayLayer.append(this.node); }
+    onAdd() { this.getPanes().markerLayer.append(this.node); }
     draw() {
       const pixel = this.getProjection().fromLatLngToDivPixel(this.point);
       this.node.style.left = pixel.x + 'px';
@@ -59,8 +65,13 @@ async function initializeMap() {
     }
     onRemove() { this.node.remove(); }
   }
-  const marker = new Pin('●', 'Your guess');
-  const target = new Pin('★', 'Actual location');
+  const marker = new Pin('guess-pin', 'Your guess');
+  const target = new Pin('target-pin', 'Actual location');
+  const revealLine = new Polyline({
+    map, clickable: false, geodesic: true, strokeOpacity: 0,
+    icons: [{icon: {path: 'M 0,-1 L 0,1', scale: 3, strokeColor: '#233e54',
+      strokeOpacity: 1, strokeWeight: 2.5}, offset: '0', repeat: '12px'}]
+  });
   let round = 0;
   let locked = false;
   let hasGuess = false;
@@ -70,7 +81,7 @@ async function initializeMap() {
     if (tilesReady && round && !mapFailed) {
       clearTimeout(loadTimeout);
       if (document.title !== 'Guess map ready') document.title = 'Guess map ready';
-      statusLine.textContent = locked ? '★ marks the answer.'
+      statusLine.textContent = locked ? 'The bullseye marks the actual location.'
         : hasGuess ? 'Marker placed. Click to move it or select Confirm guess.'
         : 'Click the map to place your guess.';
     }
@@ -88,6 +99,7 @@ async function initializeMap() {
     const state = await response.json();
     if (mapFailed) return;
     if (state.round !== round) {
+      revealLine.setPath([]);
       map.setCenter(world);
       map.setZoom(2);
     }
@@ -100,7 +112,10 @@ async function initializeMap() {
     if (firstReveal) {
       const bounds = new google.maps.LatLngBounds();
       bounds.extend(position(state.target));
-      if (state.guess) bounds.extend(position(state.guess));
+      if (state.guess) {
+        bounds.extend(position(state.guess));
+        revealLine.setPath([position(state.guess), position(state.target)]);
+      }
       map.fitBounds(bounds, 70);
     }
     document.getElementById('round').textContent = 'Round ' + round + ' of 5';
