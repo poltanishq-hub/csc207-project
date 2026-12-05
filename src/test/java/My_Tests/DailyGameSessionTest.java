@@ -31,6 +31,20 @@ class DailyGameSessionTest {
     }
 
     @Test
+    void rejectsRepeatedAndSkippedGuessesWithoutConsumingTheNextRound() {
+        DailyGameSession session = new DailyGameSession(UUID.randomUUID(), clock, new InMemoryResultRepository());
+        GeoPoint target = new GeoPoint(20, 30);
+        session.finishRound(1, target, target);
+
+        assertThrows(IllegalStateException.class, () -> session.finishRound(1, null, target));
+        assertThrows(IllegalStateException.class, () -> session.finishRound(3, null, target));
+        assertEquals(2, session.finishRound(2, target, target).getRoundNumber());
+        for (int round = 3; round <= 5; round++) session.finishRound(round, target, target);
+
+        assertEquals(25000, session.save().getTotalScore());
+    }
+
+    @Test
     void persistsTheFinishedGameWithItsOriginalDayPlayerTargetsAndMissedRound() {
         UUID player = UUID.randomUUID();
         InMemoryResultRepository repo = new InMemoryResultRepository();
