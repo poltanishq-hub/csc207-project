@@ -1,7 +1,6 @@
 package ca.utoronto.csc207.geochallenge.usecases.friends;
 
-import ca.utoronto.csc207.geochallenge.entities.PlayerProfile;
-import java.util.List;
+import java.util.Locale;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.UUID;
@@ -30,12 +29,7 @@ public final class ManageFriendsInteractor implements ManageFriendsInputBoundary
       outputBoundary.prepareFailView("Please log in to view your friends.");
       return;
     }
-    try {
-      List<PlayerProfile> friends = friendshipRepository.friendProfilesOf(userId);
-      outputBoundary.prepareSuccessView(new ManageFriendsOutputData(friends, ""));
-    } catch (RuntimeException exception) {
-      outputBoundary.prepareFailView("Could not load your friends list. Please try again.");
-    }
+    presentList(userId, "");
   }
 
   @Override
@@ -50,26 +44,27 @@ public final class ManageFriendsInteractor implements ManageFriendsInputBoundary
       return;
     }
 
-    String normalizedUsername = rawUsername.trim().toLowerCase();
+    String normalizedUsername = rawUsername.trim().toLowerCase(Locale.ROOT);
     UUID userId = inputData.getUserId();
 
     try {
       friendshipRepository.addFriend(userId, normalizedUsername);
-      List<PlayerProfile> updated = friendshipRepository.friendProfilesOf(userId);
-      outputBoundary.prepareSuccessView(
-          new ManageFriendsOutputData(
-              updated, "Added " + normalizedUsername + " to your friends."));
     } catch (NoSuchElementException exception) {
       outputBoundary.prepareFailView(
           "No player found with username \"" + normalizedUsername + "\".");
+      return;
     } catch (IllegalArgumentException exception) {
       outputBoundary.prepareFailView("You cannot add yourself as a friend.");
-    } catch (IllegalStateException exception) {
-      outputBoundary.prepareFailView(
-          "You are already friends with \"" + normalizedUsername + "\".");
+      return;
+    } catch (IllegalStateException existing) {
+      presentList(
+          userId, "A request or friendship already exists with \"" + normalizedUsername + "\".");
+      return;
     } catch (RuntimeException exception) {
       outputBoundary.prepareFailView("Could not add friend right now. Please try again.");
+      return;
     }
+    presentList(userId, "Friend request sent to " + normalizedUsername + ".");
   }
 
   @Override
@@ -84,10 +79,51 @@ public final class ManageFriendsInteractor implements ManageFriendsInputBoundary
 
     try {
       friendshipRepository.removeFriend(userId, friendId);
-      List<PlayerProfile> updated = friendshipRepository.friendProfilesOf(userId);
-      outputBoundary.prepareSuccessView(new ManageFriendsOutputData(updated, "Friend removed."));
+      presentList(userId, "Friend removed.");
     } catch (RuntimeException exception) {
       outputBoundary.prepareFailView("Could not remove friend right now. Please try again.");
     }
+  }
+
+  @Override
+  public void acceptRequest(UUID userId, UUID requestId) {
+    respond(userId, requestId, true);
+  }
+
+  @Override
+  public void dismissRequest(UUID userId, UUID requestId) {
+    respond(userId, requestId, false);
+  }
+
+  private void respond(UUID userId, UUID requestId, boolean accept) {
+    if (userId == null || requestId == null) {
+      outputBoundary.prepareFailView("Select a pending request while signed in.");
+      return;
+    }
+    try {
+      if (accept) {
+        friendshipRepository.acceptRequest(userId, requestId);
+      } else {
+        friendshipRepository.dismissRequest(userId, requestId);
+      }
+      presentList(userId, accept ? "Friend request accepted." : "Friend request dismissed.");
+    } catch (NoSuchElementException stale) {
+      loadFriends(userId);
+    } catch (RuntimeException exception) {
+      outputBoundary.prepareFailView("Could not update the friend request. Please try again.");
+    }
+  }
+
+  private void presentList(UUID userId, String message) {
+    final FriendsList snapshot;
+    try {
+      snapshot = friendshipRepository.listFor(userId);
+    } catch (RuntimeException exception) {
+      outputBoundary.prepareFailView(
+          (message.isEmpty() ? "" : message + " ")
+              + "Could not load your friends list. Please try again.");
+      return;
+    }
+    outputBoundary.prepareSuccessView(new ManageFriendsOutputData(snapshot, message));
   }
 }

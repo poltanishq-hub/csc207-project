@@ -8,6 +8,11 @@ import ca.utoronto.csc207.geochallenge.entities.Friendship;
 import ca.utoronto.csc207.geochallenge.entities.PlayerProfile;
 import ca.utoronto.csc207.geochallenge.frameworksanddrivers.api.HttpResponseData;
 import ca.utoronto.csc207.geochallenge.frameworksanddrivers.api.HttpTransport;
+import ca.utoronto.csc207.geochallenge.interfaceadapters.presenters.FriendsPresenter;
+import ca.utoronto.csc207.geochallenge.interfaceadapters.viewmodels.FriendsViewModel;
+import ca.utoronto.csc207.geochallenge.usecases.friends.AddFriendInputData;
+import ca.utoronto.csc207.geochallenge.usecases.friends.FriendsList;
+import ca.utoronto.csc207.geochallenge.usecases.friends.ManageFriendsInteractor;
 import java.io.IOException;
 import java.net.http.HttpRequest;
 import java.util.ArrayDeque;
@@ -24,29 +29,11 @@ class SupabaseFriendshipRepositoryTest {
 
   @Test
   void loadsAcceptedFriendshipsAndProfiles() {
-    String friendshipsJson =
-        "[{"
-            + "\"requester_id\":\""
-            + USER_ID
-            + "\","
-            + "\"addressee_id\":\""
-            + FRIEND_ID
-            + "\","
-            + "\"status\":\"accepted\","
-            + "\"created_at\":\"2026-11-29T12:00:00+00:00\""
-            + "}]";
     String profilesJson =
-        "[{"
-            + "\"user_id\":\""
+        "[{\"status\":\"accepted\",\"user_id\":\""
             + FRIEND_ID
-            + "\","
-            + "\"username\":\"bob\","
-            + "\"display_name\":\"Bob\""
-            + "}]";
-
-    FakeTransport transport =
-        new FakeTransport(
-            new HttpResponseData(200, friendshipsJson), new HttpResponseData(200, profilesJson));
+            + "\",\"username\":\"bob\",\"display_name\":\"Bob\"}]";
+    FakeTransport transport = new FakeTransport(new HttpResponseData(200, profilesJson));
     SupabaseFriendshipRepository repository = repository(transport);
 
     List<PlayerProfile> profiles = repository.friendProfilesOf(USER_ID);
@@ -54,7 +41,27 @@ class SupabaseFriendshipRepositoryTest {
     assertEquals(1, profiles.size());
     assertEquals("bob", profiles.get(0).getUsername());
     assertEquals("Bob", profiles.get(0).getDisplayName());
-    assertEquals(2, transport.requests.size());
+    assertEquals("/rest/v1/geochallenge_friend_list", transport.requests.get(0).uri().getPath());
+  }
+
+  @Test
+  void readsThePendingRowsWithTheirDatabaseIdAndDirection() {
+    UUID requestId = UUID.randomUUID();
+    String pending =
+        "[{\"id\":\""
+            + requestId
+            + "\",\"status\":\"pending\",\"user_id\":\""
+            + FRIEND_ID
+            + "\",\"addressee_id\":\""
+            + USER_ID
+            + "\",\"username\":\"bob\",\"display_name\":\"Bob\"}]";
+    FriendsList list =
+        repository(new FakeTransport(new HttpResponseData(200, pending))).listFor(USER_ID);
+    assertTrue(list.getFriends().isEmpty());
+    FriendsList.Request request = list.getRequests().get(0);
+    assertEquals(requestId, request.getId());
+    assertTrue(request.isIncoming());
+    assertEquals(FRIEND_ID, request.getOtherPlayer().getUserId());
   }
 
   @Test
@@ -69,21 +76,18 @@ class SupabaseFriendshipRepositoryTest {
   }
 
   @Test
-  void addsFriendAfterLookupAndDuplicateCheck() {
+  void sendsRequestAfterUsernameLookup() {
     String profileLookup =
         "[{\"user_id\":\"" + FRIEND_ID + "\",\"username\":\"bob\",\"display_name\":\"Bob\"}]";
     FakeTransport transport =
-        new FakeTransport(
-            new HttpResponseData(200, profileLookup),
-            new HttpResponseData(200, "[]"),
-            new HttpResponseData(201, ""));
+        new FakeTransport(new HttpResponseData(200, profileLookup), new HttpResponseData(201, ""));
     SupabaseFriendshipRepository repository = repository(transport);
 
     repository.addFriend(USER_ID, "Bob");
 
-    assertEquals(3, transport.requests.size());
-    assertEquals("POST", transport.requests.get(2).method());
-    assertEquals("/rest/v1/geochallenge_friendships", transport.requests.get(2).uri().getPath());
+    assertEquals(2, transport.requests.size());
+    assertEquals("POST", transport.requests.get(1).method());
+    assertEquals("/rest/v1/geochallenge_friendships", transport.requests.get(1).uri().getPath());
   }
 
   @Test
@@ -117,6 +121,26 @@ class SupabaseFriendshipRepositoryTest {
   }
 
   @Test
+  void requestChangesTargetOnlyTheOriginalPendingRow() {
+    UUID requestId = UUID.randomUUID();
+    FakeTransport transport =
+        new FakeTransport(new HttpResponseData(200, "[]"), new HttpResponseData(200, "[{}]"));
+    SupabaseFriendshipRepository repository = repository(transport);
+    assertThrows(NoSuchElementException.class, () -> repository.acceptRequest(USER_ID, requestId));
+    repository.dismissRequest(USER_ID, requestId);
+
+    HttpRequest accept = transport.requests.get(0);
+    assertEquals("PATCH", accept.method());
+    assertTrue(accept.uri().getQuery().contains("addressee_id=eq." + USER_ID));
+    HttpRequest dismiss = transport.requests.get(1);
+    assertEquals("DELETE", dismiss.method());
+    for (HttpRequest request : transport.requests) {
+      assertTrue(request.uri().getQuery().contains("id=eq." + requestId));
+      assertTrue(request.uri().getQuery().contains("status=eq.pending"));
+    }
+  }
+
+  @Test
   void parsesFriendshipsDirectly() {
     String friendshipsJson =
         "[{"
@@ -141,19 +165,53 @@ class SupabaseFriendshipRepositoryTest {
   void conflictDuringInsertIsReportedAsAlreadyFriends() {
     HttpResponseData found = new HttpResponseData(200, "[{\"user_id\":\"" + FRIEND_ID + "\"}]");
     FakeTransport transport =
-        new FakeTransport(found, new HttpResponseData(200, "[]"), new HttpResponseData(409, "{}"));
+        new FakeTransport(found, new HttpResponseData(409, "{\"code\":\"23505\"}"));
     assertThrows(
         IllegalStateException.class, () -> repository(transport).addFriend(USER_ID, "bob"));
-    assertEquals(3, transport.requests.size());
+    assertEquals(2, transport.requests.size());
   }
 
   @Test
-  void failedDuplicateCheckStopsBeforeInsert() {
+  void savedRequestSurvivesRefreshFailureAndDuplicateRetry() {
+    UUID id = UUID.randomUUID();
     HttpResponseData found = new HttpResponseData(200, "[{\"user_id\":\"" + FRIEND_ID + "\"}]");
-    FakeTransport transport = new FakeTransport(found, new HttpResponseData(503, "{}"));
+    String pending =
+        "[{\"id\":\""
+            + id
+            + "\",\"user_id\":\""
+            + FRIEND_ID
+            + "\",\"addressee_id\":\""
+            + FRIEND_ID
+            + "\",\"status\":\"pending\",\"username\":\"bob\",\"display_name\":\"Bob\"}]";
+    FakeTransport transport =
+        new FakeTransport(
+            found,
+            new HttpResponseData(201, ""),
+            new HttpResponseData(503, "{}"),
+            found,
+            new HttpResponseData(409, "{\"code\":\"23505\"}"),
+            new HttpResponseData(200, pending));
+    FriendsViewModel model = new FriendsViewModel();
+    ManageFriendsInteractor interactor =
+        new ManageFriendsInteractor(repository(transport), new FriendsPresenter(model));
+    AddFriendInputData input = new AddFriendInputData(USER_ID, "bob");
+
+    interactor.addFriend(input);
+    assertEquals(
+        "Friend request sent to bob. Could not load your friends list. Please try again.",
+        model.getErrorMessage());
+    interactor.addFriend(input);
+    assertEquals("", model.getErrorMessage());
+    assertEquals(1, model.getRequests().size());
+    assertEquals(id, model.getRequests().get(0).getId());
+  }
+
+  @Test
+  void failedUsernameLookupStopsBeforeInsert() {
+    FakeTransport transport = new FakeTransport(new HttpResponseData(503, "{}"));
     assertThrows(DataAccessException.class, () -> repository(transport).addFriend(USER_ID, "bob"));
-    assertEquals(2, transport.requests.size());
-    assertTrue(transport.requests.stream().allMatch(request -> "GET".equals(request.method())));
+    assertEquals(1, transport.requests.size());
+    assertEquals("GET", transport.requests.get(0).method());
   }
 
   @Test

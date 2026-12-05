@@ -2,11 +2,12 @@ package ca.utoronto.csc207.geochallenge.frameworksanddrivers.dataaccess;
 
 import ca.utoronto.csc207.geochallenge.entities.Friendship;
 import ca.utoronto.csc207.geochallenge.entities.PlayerProfile;
+import ca.utoronto.csc207.geochallenge.usecases.friends.FriendsList;
 import ca.utoronto.csc207.geochallenge.usecases.friends.FriendshipRepository;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -22,7 +23,7 @@ public final class InMemoryFriendshipRepository implements FriendshipRepository 
   /** Creates an empty friendship store with no registered profiles. */
   public InMemoryFriendshipRepository() {}
 
-  private final List<Friendship> friendships = Collections.synchronizedList(new ArrayList<>());
+  private final Map<UUID, Friendship> friendships = new LinkedHashMap<>();
   private final Map<String, PlayerProfile> profilesByUsername = new ConcurrentHashMap<>();
   private final Map<UUID, PlayerProfile> profilesById = new ConcurrentHashMap<>();
 
@@ -41,26 +42,38 @@ public final class InMemoryFriendshipRepository implements FriendshipRepository 
   public List<Friendship> friendsOf(UUID userId) {
     Objects.requireNonNull(userId, "User ID is required.");
     synchronized (friendships) {
-      return friendships.stream()
+      return friendships.values().stream()
           .filter(f -> f.involves(userId) && f.getStatus() == Friendship.Status.ACCEPTED)
           .collect(Collectors.toList());
     }
   }
 
   @Override
-  public List<PlayerProfile> friendProfilesOf(UUID userId) {
-    Objects.requireNonNull(userId, "User ID is required.");
-    List<Friendship> accepted = friendsOf(userId);
-    List<PlayerProfile> result = new ArrayList<>();
-    for (Friendship f : accepted) {
-      UUID otherId = f.getRequesterId().equals(userId) ? f.getAddresseeId() : f.getRequesterId();
-      PlayerProfile profile = profilesById.get(otherId);
-      if (profile != null) {
-        result.add(profile);
-      }
+  public FriendsList listFor(UUID userId) {
+    Objects.requireNonNull(userId);
+    List<PlayerProfile> friends = new ArrayList<>();
+    List<FriendsList.Request> requests = new ArrayList<>();
+    synchronized (friendships) {
+      friendships.forEach(
+          (id, link) -> {
+            if (link.involves(userId)) {
+              boolean incoming = userId.equals(link.getAddresseeId());
+              PlayerProfile other =
+                  profilesById.get(incoming ? link.getRequesterId() : link.getAddresseeId());
+              if (other == null) {
+                return;
+              }
+              if (link.getStatus() == Friendship.Status.ACCEPTED) {
+                friends.add(other);
+              } else {
+                requests.add(new FriendsList.Request(id, other, incoming));
+              }
+            }
+          });
     }
-    result.sort(Comparator.comparing(PlayerProfile::getUsername));
-    return Collections.unmodifiableList(result);
+    friends.sort(Comparator.comparing(PlayerProfile::getUsername));
+    requests.sort(Comparator.comparing(request -> request.getOtherPlayer().getUsername()));
+    return new FriendsList(friends, requests);
   }
 
   @Override
@@ -78,17 +91,42 @@ public final class InMemoryFriendshipRepository implements FriendshipRepository 
 
     synchronized (friendships) {
       boolean exists =
-          friendships.stream()
-              .anyMatch(
-                  f ->
-                      f.involves(userId)
-                          && f.involves(friend.getUserId())
-                          && f.getStatus() == Friendship.Status.ACCEPTED);
+          friendships.values().stream()
+              .anyMatch(f -> f.involves(userId) && f.involves(friend.getUserId()));
       if (exists) {
-        throw new IllegalStateException("Already friends with " + friend.getUsername());
+        throw new IllegalStateException(
+            "Existing friend or pending request for " + friend.getUsername());
       }
-      friendships.add(
-          new Friendship(userId, friend.getUserId(), Friendship.Status.ACCEPTED, Instant.now()));
+      friendships.put(
+          UUID.randomUUID(),
+          new Friendship(userId, friend.getUserId(), Friendship.Status.PENDING, Instant.now()));
+    }
+  }
+
+  @Override
+  public void acceptRequest(UUID userId, UUID requestId) {
+    synchronized (friendships) {
+      Friendship link = friendships.get(requestId);
+      if (link == null
+          || link.getStatus() != Friendship.Status.PENDING
+          || !link.getAddresseeId().equals(userId)) {
+        throw new NoSuchElementException("No incoming request.");
+      }
+      friendships.put(
+          requestId,
+          new Friendship(
+              link.getRequesterId(), userId, Friendship.Status.ACCEPTED, link.getCreatedAt()));
+    }
+  }
+
+  @Override
+  public void dismissRequest(UUID userId, UUID requestId) {
+    synchronized (friendships) {
+      Friendship link = friendships.get(requestId);
+      if (link == null || link.getStatus() != Friendship.Status.PENDING || !link.involves(userId)) {
+        throw new NoSuchElementException("No pending request.");
+      }
+      friendships.remove(requestId);
     }
   }
 
@@ -98,7 +136,14 @@ public final class InMemoryFriendshipRepository implements FriendshipRepository 
     Objects.requireNonNull(friendId, "Friend ID is required.");
 
     synchronized (friendships) {
-      friendships.removeIf(f -> f.involves(userId) && f.involves(friendId));
+      friendships
+          .values()
+          .removeIf(
+              f ->
+                  f.getStatus() == Friendship.Status.ACCEPTED
+                      && !userId.equals(friendId)
+                      && f.involves(userId)
+                      && f.involves(friendId));
     }
   }
 }

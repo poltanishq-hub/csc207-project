@@ -4,18 +4,17 @@ import ca.utoronto.csc207.geochallenge.entities.Friendship;
 import ca.utoronto.csc207.geochallenge.entities.PlayerProfile;
 import ca.utoronto.csc207.geochallenge.frameworksanddrivers.api.HttpResponseData;
 import ca.utoronto.csc207.geochallenge.frameworksanddrivers.api.HttpTransport;
+import ca.utoronto.csc207.geochallenge.usecases.friends.FriendsList;
 import ca.utoronto.csc207.geochallenge.usecases.friends.FriendshipRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.NoSuchElementException;
 import java.util.Objects;
-import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -90,48 +89,38 @@ public final class SupabaseFriendshipRepository implements FriendshipRepository 
   }
 
   @Override
-  public List<PlayerProfile> friendProfilesOf(UUID userId) {
-    Objects.requireNonNull(userId, "User ID is required.");
-
-    List<Friendship> friendships = friendsOf(userId);
-    if (friendships.isEmpty()) {
-      return Collections.emptyList();
-    }
-
-    Set<String> friendIds = new LinkedHashSet<>();
-    for (Friendship f : friendships) {
-      UUID otherId = f.getRequesterId().equals(userId) ? f.getAddresseeId() : f.getRequesterId();
-      friendIds.add(otherId.toString());
-    }
-
-    String select = SupabaseRestClient.encode("user_id,username,display_name");
-    String inList = SupabaseRestClient.encode("(" + String.join(",", friendIds) + ")");
-    String path =
-        "rest/v1/geochallenge_profiles?select="
-            + select
-            + "&user_id=in."
-            + inList
-            + "&order=username.asc";
-
-    HttpResponseData response = restClient.get(path);
+  public FriendsList listFor(UUID userId) {
+    Objects.requireNonNull(userId);
+    HttpResponseData response =
+        restClient.get("rest/v1/geochallenge_friend_list?order=username.asc");
     if (!SupabaseRestClient.isSuccess(response)) {
-      throw new DataAccessException("Could not load friends' profiles.");
+      throw new DataAccessException("Could not load your friends list.");
     }
-
     JsonNode rows = restClient.readTree(response.getBody());
     if (!rows.isArray()) {
-      throw new DataAccessException("Unexpected response format while loading friend profiles.");
+      throw new DataAccessException("Unexpected friends list.");
     }
-
-    List<PlayerProfile> profiles = new ArrayList<>(rows.size());
+    List<PlayerProfile> friends = new ArrayList<>();
+    List<FriendsList.Request> requests = new ArrayList<>();
     for (JsonNode row : rows) {
-      UUID friendUuid =
-          SupabaseResultMapper.parseUuid(SupabaseResultMapper.requireText(row, "user_id"));
-      String username = SupabaseResultMapper.requireText(row, "username");
-      String displayName = SupabaseResultMapper.requireText(row, "display_name");
-      profiles.add(new PlayerProfile(friendUuid, username, displayName));
+      PlayerProfile other =
+          new PlayerProfile(
+              uuid(row, "user_id"),
+              SupabaseResultMapper.requireText(row, "username"),
+              SupabaseResultMapper.requireText(row, "display_name"));
+      if ("accepted".equals(SupabaseResultMapper.requireText(row, "status"))) {
+        friends.add(other);
+      } else {
+        requests.add(
+            new FriendsList.Request(
+                uuid(row, "id"), other, userId.equals(uuid(row, "addressee_id"))));
+      }
     }
-    return Collections.unmodifiableList(profiles);
+    return new FriendsList(friends, requests);
+  }
+
+  private static UUID uuid(JsonNode row, String key) {
+    return SupabaseResultMapper.parseUuid(SupabaseResultMapper.requireText(row, key));
   }
 
   @Override
@@ -168,44 +157,50 @@ public final class SupabaseFriendshipRepository implements FriendshipRepository 
       throw new IllegalArgumentException("Cannot add yourself as a friend.");
     }
 
-    String existingOrFilter =
-        SupabaseRestClient.encode(
-            "(and(requester_id.eq."
-                + userId
-                + ",addressee_id.eq."
-                + friendId
-                + "),and(requester_id.eq."
-                + friendId
-                + ",addressee_id.eq."
-                + userId
-                + "))");
-    String existingPath =
-        "rest/v1/geochallenge_friendships?select=requester_id,addressee_id,status&or="
-            + existingOrFilter;
-
-    HttpResponseData existingResponse = restClient.get(existingPath);
-    if (!SupabaseRestClient.isSuccess(existingResponse)) {
-      throw new DataAccessException("Could not verify existing friendships.");
-    }
-
-    JsonNode existingRows = restClient.readTree(existingResponse.getBody());
-    if (existingRows.isArray() && !existingRows.isEmpty()) {
-      throw new IllegalStateException("Already friends with " + normalized);
-    }
-
     ObjectNode body = restClient.objectMapper().createObjectNode();
     body.put("requester_id", userId.toString());
     body.put("addressee_id", friendId.toString());
-    body.put("status", "accepted");
+    body.put("status", "pending");
 
     HttpResponseData createResponse =
         restClient.post("rest/v1/geochallenge_friendships", body.toString(), "return=minimal");
 
-    if (createResponse.getStatusCode() == 409) {
-      throw new IllegalStateException("Already friends with " + normalized);
+    if (createResponse.getStatusCode() == 409
+        && "23505".equals(restClient.readTree(createResponse.getBody()).path("code").asText())) {
+      throw new IllegalStateException("Existing friend or pending request for " + normalized);
     }
     if (!SupabaseRestClient.isSuccess(createResponse)) {
       throw new DataAccessException("Could not add friend.");
+    }
+  }
+
+  @Override
+  public void acceptRequest(UUID userId, UUID requestId) {
+    String path = pendingPath(requestId) + "&addressee_id=eq." + Objects.requireNonNull(userId);
+    checkRequestChanged(restClient.patch(path, "{\"status\":\"accepted\"}"));
+  }
+
+  @Override
+  public void dismissRequest(UUID userId, UUID requestId) {
+    Objects.requireNonNull(userId);
+    String participants =
+        SupabaseRestClient.encode(
+            "(requester_id.eq." + userId + ",addressee_id.eq." + userId + ")");
+    checkRequestChanged(restClient.deleteReturning(pendingPath(requestId) + "&or=" + participants));
+  }
+
+  private static String pendingPath(UUID requestId) {
+    return "rest/v1/geochallenge_friendships?id=eq."
+        + Objects.requireNonNull(requestId)
+        + "&status=eq.pending&select=id";
+  }
+
+  private void checkRequestChanged(HttpResponseData response) {
+    if (!SupabaseRestClient.isSuccess(response)) {
+      throw new DataAccessException("Could not update the friend request.");
+    }
+    if (restClient.readTree(response.getBody()).isEmpty()) {
+      throw new NoSuchElementException("Request is no longer pending.");
     }
   }
 
@@ -225,7 +220,7 @@ public final class SupabaseFriendshipRepository implements FriendshipRepository 
                 + ",addressee_id.eq."
                 + userId
                 + "))");
-    String path = "rest/v1/geochallenge_friendships?or=" + orFilter;
+    String path = "rest/v1/geochallenge_friendships?status=eq.accepted&or=" + orFilter;
 
     HttpResponseData response = restClient.delete(path);
     if (!SupabaseRestClient.isSuccess(response)) {

@@ -55,6 +55,8 @@ class SupabaseLeaderboardRepositoryTest {
     friendshipRepo.registerProfile(new PlayerProfile(USER_1, "alice", "Alice"));
     friendshipRepo.registerProfile(new PlayerProfile(USER_2, "bob", "Bob"));
     friendshipRepo.addFriend(USER_1, "bob");
+    friendshipRepo.acceptRequest(
+        USER_2, friendshipRepo.listFor(USER_1).getRequests().get(0).getId());
 
     String viewResponse = "[" + leaderboardRowJson(USER_2, "bob", "Bob", 24000, 4800) + "]";
     FakeTransport transport = new FakeTransport(new HttpResponseData(200, viewResponse));

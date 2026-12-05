@@ -8,6 +8,8 @@
 --
 -- Depends on: geochallenge_profiles (from geochallenge_auth_spike.sql)
 
+begin;
+
 -- ============================================================================
 -- 1. DAILY RESULTS TABLE
 -- ============================================================================
@@ -107,15 +109,31 @@ create table if not exists public.geochallenge_friendships (
     id uuid primary key default gen_random_uuid(),
     requester_id uuid not null references auth.users(id) on delete cascade,
     addressee_id uuid not null references auth.users(id) on delete cascade,
-    status text not null default 'accepted',
+    status text not null default 'pending',
     created_at timestamptz not null default now(),
     constraint geochallenge_friendships_no_self_friend
         check (requester_id <> addressee_id),
-    constraint geochallenge_friendships_unique_pair
-        unique (requester_id, addressee_id),
     constraint geochallenge_friendships_status_valid
         check (status in ('pending', 'accepted', 'rejected'))
 );
+
+-- Upgrade earlier installations. A pair may have been added in both directions.
+-- Keep its accepted relationship (or earliest request), preserving existing friends.
+alter table public.geochallenge_friendships
+    alter column status set default 'pending',
+    drop constraint if exists geochallenge_friendships_unique_pair;
+with ranked as (
+    select id, row_number() over (
+        partition by least(requester_id, addressee_id), greatest(requester_id, addressee_id)
+        order by (status = 'accepted') desc, created_at, id
+    ) as position
+    from public.geochallenge_friendships where status in ('pending', 'accepted')
+)
+delete from public.geochallenge_friendships f using ranked r
+where f.id = r.id and r.position > 1;
+create unique index if not exists geochallenge_friendships_active_pair
+    on public.geochallenge_friendships (least(requester_id, addressee_id), greatest(requester_id, addressee_id))
+    where status in ('pending', 'accepted');
 
 create index if not exists idx_geochallenge_friendships_users
     on public.geochallenge_friendships (requester_id, addressee_id);
@@ -181,9 +199,16 @@ create policy geochallenge_friendships_insert
     on public.geochallenge_friendships
     for insert
     to authenticated
-    with check (auth.uid() = requester_id);
+    with check (auth.uid() = requester_id and status = 'pending');
 
--- Players can remove or update friend links involving them.
+-- Only the recipient may accept. Column privileges below keep the endpoints immutable.
+drop policy if exists geochallenge_friendships_accept on public.geochallenge_friendships;
+create policy geochallenge_friendships_accept on public.geochallenge_friendships
+    for update to authenticated
+    using (auth.uid() = addressee_id and status = 'pending')
+    with check (auth.uid() = addressee_id and status = 'accepted');
+
+-- Either participant can dismiss a request or remove an accepted friendship.
 drop policy if exists geochallenge_friendships_delete on public.geochallenge_friendships;
 create policy geochallenge_friendships_delete
     on public.geochallenge_friendships
@@ -192,6 +217,14 @@ create policy geochallenge_friendships_delete
     using (auth.uid() = requester_id or auth.uid() = addressee_id);
 
 -- ============================================================================
+-- Resolve the other player's public name and the relationship in one snapshot.
+create or replace view public.geochallenge_friend_list with (security_invoker = true) as
+select f.id, f.addressee_id, f.status, p.user_id, p.username, p.display_name
+from public.geochallenge_friendships f
+join public.geochallenge_profiles p on p.user_id =
+    case when f.requester_id = auth.uid() then f.addressee_id else f.requester_id end
+where auth.uid() in (f.requester_id, f.addressee_id) and f.status in ('pending', 'accepted');
+
 -- 5. LEADERBOARD VIEW
 -- ============================================================================
 -- Joins daily results with public profiles, ranked deterministically:
@@ -227,5 +260,10 @@ having count(*) = 5;
 -- ============================================================================
 grant select, insert on public.geochallenge_daily_results to authenticated;
 grant select, insert on public.geochallenge_round_results to authenticated;
-grant select, insert, delete, update on public.geochallenge_friendships to authenticated;
+revoke all on public.geochallenge_friendships from public, anon, authenticated;
+grant select, delete, insert (requester_id, addressee_id, status), update (status)
+    on public.geochallenge_friendships to authenticated;
+grant select on public.geochallenge_friend_list to authenticated;
 grant select on public.geochallenge_leaderboard_view to authenticated;
+
+commit;

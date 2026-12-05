@@ -50,6 +50,8 @@ class SocialScreensTest {
   private final InMemoryUserSession session = new InMemoryUserSession();
   private final Clock clock = Clock.fixed(Instant.parse("2026-12-04T15:00:00Z"), ZoneOffset.UTC);
   private final AtomicReference<AppScreen> destination = new AtomicReference<>();
+  private PlayerProfile alex;
+  private PlayerProfile blair;
   private FriendsView friends;
   private LeaderboardView leaderboard;
   private JTable friendsTable;
@@ -58,8 +60,9 @@ class SocialScreensTest {
 
   @BeforeEach
   void setUp() throws Exception {
-    session.start(player("alex", 300));
-    player("blair", 400);
+    alex = player("alex", 300);
+    blair = player("blair", 400);
+    session.start(alex);
     player("casey", 500);
     onEdt(
         () -> {
@@ -121,6 +124,12 @@ class SocialScreensTest {
           return null;
         });
     load(friends, "Add Friend");
+    assertEquals(0, onEdt(friendsTable::getRowCount));
+    load(leaderboard, "Refresh");
+    assertEquals(1, onEdt(scores::getRowCount));
+    switchAccount(blair);
+    load(friends, "Accept");
+    switchAccount(alex);
     assertEquals("@blair", onEdt(() -> friendsTable.getValueAt(0, 1)));
     assertEquals("", onEdt(username::getText));
     load(leaderboard, "Refresh");
@@ -144,6 +153,53 @@ class SocialScreensTest {
     assertEquals(1, onEdt(scores::getRowCount));
     load(leaderboard, "Global");
     assertEquals(3, onEdt(scores::getRowCount));
+  }
+
+  private void switchAccount(PlayerProfile profile) throws Exception {
+    session.clear();
+    session.start(profile);
+    load(friends, "Refresh");
+  }
+
+  @Test
+  void readdingAfterRemovalBlocksReverseRequestsAndClearsThePreviousSearch() throws Exception {
+    load(friends, "Refresh");
+    typeUsername("blair");
+    load(friends, "Add Friend");
+    switchAccount(blair);
+    load(friends, "Accept");
+    onEdt(
+        () -> {
+          friendsTable.setRowSelectionInterval(0, 0);
+          return null;
+        });
+    load(friends, "Remove Selected");
+    typeUsername("alex");
+    load(friends, "Add Friend");
+    typeUsername("casey");
+    switchAccount(alex);
+    assertEquals("", onEdt(username::getText));
+    assertEquals(0, onEdt(friendsTable::getRowCount));
+    typeUsername(" BLAIR ");
+    assertFalse(onEdt(() -> button(friends, "Add Friend").isEnabled()));
+    onEdt(
+        () -> {
+          username.postActionEvent();
+          return null;
+        });
+    assertEquals(1, friendships.listFor(alex.getUserId()).getRequests().size());
+    load(friends, "Accept");
+    assertEquals("@blair", onEdt(() -> friendsTable.getValueAt(0, 1)));
+    switchAccount(blair);
+    assertEquals("@alex", onEdt(() -> friendsTable.getValueAt(0, 1)));
+  }
+
+  private void typeUsername(String text) throws Exception {
+    onEdt(
+        () -> {
+          username.setText(text);
+          return null;
+        });
   }
 
   @Test
