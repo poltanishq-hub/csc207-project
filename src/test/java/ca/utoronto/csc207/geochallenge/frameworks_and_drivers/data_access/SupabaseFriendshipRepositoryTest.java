@@ -122,6 +122,33 @@ class SupabaseFriendshipRepositoryTest {
         assertEquals(Friendship.Status.ACCEPTED, friendships.get(0).getStatus());
     }
 
+    @Test
+    void conflictDuringInsertIsReportedAsAlreadyFriends() {
+        HttpResponseData found = new HttpResponseData(200, "[{\"user_id\":\"" + FRIEND_ID + "\"}]");
+        FakeTransport transport = new FakeTransport(found, new HttpResponseData(200, "[]"),
+                new HttpResponseData(409, "{}"));
+        assertThrows(IllegalStateException.class, () -> repository(transport).addFriend(USER_ID, "bob"));
+        assertEquals(3, transport.requests.size());
+    }
+
+    @Test
+    void failedDuplicateCheckStopsBeforeInsert() {
+        HttpResponseData found = new HttpResponseData(200, "[{\"user_id\":\"" + FRIEND_ID + "\"}]");
+        FakeTransport transport = new FakeTransport(found, new HttpResponseData(503, "{}"));
+        assertThrows(DataAccessException.class, () -> repository(transport).addFriend(USER_ID, "bob"));
+        assertEquals(2, transport.requests.size());
+        assertTrue(transport.requests.stream().allMatch(request -> "GET".equals(request.method())));
+    }
+
+    @Test
+    void unreadableListAndRejectedDeleteAreReportedToTheCaller() {
+        FakeTransport transport = new FakeTransport(new HttpResponseData(200, "{}"), new HttpResponseData(403, "{}"));
+        SupabaseFriendshipRepository repository = repository(transport);
+        assertThrows(DataAccessException.class, () -> repository.friendProfilesOf(USER_ID));
+        assertThrows(DataAccessException.class, () -> repository.removeFriend(USER_ID, FRIEND_ID));
+        assertEquals(2, transport.requests.size());
+    }
+
     private static SupabaseFriendshipRepository repository(FakeTransport transport) {
         SupabaseConfiguration config = new SupabaseConfiguration("https://project.supabase.co", "publishable-key");
         SupabaseSessionStore sessionStore = new SupabaseSessionStore();

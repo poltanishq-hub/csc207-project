@@ -68,6 +68,19 @@ class ManageFriendsInteractorTest {
         assertEquals("You are already friends with \"alice\".", presenter.error);
     }
 
+    @Test
+    void missingPlayerOrSelectionProducesActionableFeedback() {
+        interactor.loadFriends(null);
+        assertEquals("Please log in to view your friends.", presenter.error);
+        interactor.addFriend(null);
+        assertEquals("Please log in to add friends.", presenter.error);
+        interactor.addFriend(new AddFriendInputData(null, "alice"));
+        assertEquals("Please log in to add friends.", presenter.error);
+        interactor.removeFriend(new RemoveFriendInputData(meId, null));
+        assertEquals("Select a friend to remove.", presenter.error);
+        assertNull(presenter.outputData);
+    }
+
     private static final class RecordingPresenter implements ManageFriendsOutputBoundary {
         private ManageFriendsOutputData outputData;
         private String error;
