@@ -18,6 +18,9 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.ExecutionException;
+import java.util.function.BiPredicate;
 
 /** Swing home panel for the authenticated player. */
 public final class HomeView extends JPanel {
@@ -27,9 +30,13 @@ public final class HomeView extends JPanel {
     private final UserSession userSession;
     private final Clock clock;
     private final AppNavigator navigator;
+    private final BiPredicate<UUID, LocalDate> hasCompleted;
+    private SwingWorker<Boolean, Void> statusWorker;
+    private LocalDate displayedDate;
+    private boolean retryStatus;
     private final JLabel welcomeLabel = new JLabel();
     private final JLabel dateLabel = new JLabel();
-    private final JLabel completionLabel = new JLabel("Today's challenge status is not available yet.");
+    private final JLabel completionLabel = new JLabel();
     private final JLabel statusLabel = new JLabel(" ");
     private final JButton playButton = new JButton("Play today's challenge");
     private final JButton leaderboardButton = new JButton("Leaderboards");
@@ -42,11 +49,17 @@ public final class HomeView extends JPanel {
 
     public HomeView(AuthController controller, UserSession userSession, Clock clock,
                     Runnable playChallenge, AppNavigator navigator) {
+        this(controller, userSession, clock, playChallenge, navigator, null);
+    }
+
+    public HomeView(AuthController controller, UserSession userSession, Clock clock,
+                    Runnable playChallenge, AppNavigator navigator, BiPredicate<UUID, LocalDate> hasCompleted) {
         super(new BorderLayout(12, 12));
         this.controller = Objects.requireNonNull(controller, "Controller is required.");
         this.userSession = Objects.requireNonNull(userSession, "User session is required.");
         this.clock = Objects.requireNonNull(clock, "Clock is required.");
         this.navigator = navigator;
+        this.hasCompleted = hasCompleted;
 
         buildLayout();
         bindActions(Objects.requireNonNull(playChallenge, "Play challenge action is required."));
@@ -71,7 +84,13 @@ public final class HomeView extends JPanel {
     }
 
     private void bindActions(Runnable playChallenge) {
-        playButton.addActionListener(event -> playChallenge.run());
+        playButton.addActionListener(event -> {
+            if (retryStatus || !today().equals(displayedDate)) {
+                refresh();
+            } else {
+                playChallenge.run();
+            }
+        });
         leaderboardButton.addActionListener(event -> {
             if (navigator != null) {
                 navigator.show(AppScreen.LEADERBOARD);
@@ -91,14 +110,65 @@ public final class HomeView extends JPanel {
         logoutButton.addActionListener(event -> submitLogout());
     }
 
-    /** Refreshes the account name and Toronto challenge date whenever Home is displayed. */
+    private LocalDate today() {
+        return LocalDate.now(clock.withZone(CHALLENGE_ZONE));
+    }
+
+    /** Refreshes the active player's completion status whenever Home is displayed. */
     public void refresh() {
+        if (statusWorker != null) statusWorker.cancel(true);
         Optional<PlayerProfile> profile = userSession.currentUser();
         welcomeLabel.setText(profile.map(value -> "Welcome, " + value.getDisplayName() + "!")
                 .orElse("Welcome!"));
-        LocalDate challengeDate = LocalDate.now(clock.withZone(CHALLENGE_ZONE));
+        LocalDate challengeDate = today();
+        displayedDate = challengeDate;
         dateLabel.setText("Today's challenge: " + challengeDate);
         statusLabel.setText(" ");
+        retryStatus = false;
+        playButton.setText("Play today's challenge");
+        completionLabel.setText(" ");
+        playButton.setEnabled(profile.isPresent());
+        if (profile.isEmpty() || hasCompleted == null) return;
+
+        UUID player = profile.get().getUserId();
+        playButton.setEnabled(false);
+        completionLabel.setText("Checking today's challenge…");
+        statusWorker = new SwingWorker<>() {
+            @Override
+            protected Boolean doInBackground() {
+                return hasCompleted.test(player, challengeDate);
+            }
+
+            @Override
+            protected void done() {
+                if (this != statusWorker || isCancelled()
+                        || userSession.currentUser().map(PlayerProfile::getUserId).filter(player::equals).isEmpty()) {
+                    return;
+                }
+                if (!today().equals(challengeDate)) {
+                    refresh();
+                    return;
+                }
+                try {
+                    boolean completed = get();
+                    completionLabel.setText(completed ? "Today's challenge is complete." : "Today's challenge is incomplete.");
+                    if (completed) playButton.setText("View today's results");
+                } catch (ExecutionException failure) {
+                    showStatusFailure();
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    showStatusFailure();
+                }
+                playButton.setEnabled(true);
+            }
+        };
+        statusWorker.execute();
+    }
+
+    private void showStatusFailure() {
+        completionLabel.setText("Could not check today's challenge.");
+        playButton.setText("Retry status check");
+        retryStatus = true;
     }
 
     private void showPendingMessage(String feature) {

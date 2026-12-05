@@ -113,7 +113,8 @@ public final class Main {
         LoginView loginView = new LoginView(authController, navigator, loginViewModel);
         RegisterView registerView = new RegisterView(authController, navigator, registerViewModel);
         HomeView homeView = new HomeView(authController, userSession, clock,
-                () -> navigator.show(AppScreen.GAME), navigator);
+                () -> navigator.show(AppScreen.GAME), navigator,
+                (player, date) -> resultRepository.resultFor(player, date).isPresent());
         LeaderboardView leaderboardView = new LeaderboardView(
                 leaderboardController, leaderboardViewModel, userSession, navigator, clock);
         FriendsView friendsView = new FriendsView(
