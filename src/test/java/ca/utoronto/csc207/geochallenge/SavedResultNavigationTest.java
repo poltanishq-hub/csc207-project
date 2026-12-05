@@ -7,6 +7,10 @@ import ca.utoronto.csc207.geochallenge.frameworks_and_drivers.swing.ChallengeGam
 import ca.utoronto.csc207.geochallenge.frameworks_and_drivers.views.FinalResultView;
 import ca.utoronto.csc207.geochallenge.use_cases.challenge.DailyGameSession;
 import org.junit.jupiter.api.Test;
+import ca.utoronto.csc207.geochallenge.use_cases.challenge.ResultRepository;
+import java.time.LocalDate;
+import java.util.Optional;
+import static ca.utoronto.csc207.geochallenge.testing.SwingTestSupport.*;
 
 import javax.swing.JPanel;
 import javax.swing.JTable;
@@ -78,6 +82,33 @@ class SavedResultNavigationTest {
             assertEquals("No guess", table.getValueAt(2, 2));
             assertEquals("—", table.getValueAt(2, 3));
         });
+    }
+
+    @Test
+    void retryingSavedResultLookupReopensTheSummaryWithoutStartingAnotherRound() throws Exception {
+        DailyResult saved = completeGame();
+        AtomicInteger lookups = new AtomicInteger();
+        ResultRepository intermittent = new ResultRepository() {
+            public Optional<DailyResult> resultFor(UUID userId, LocalDate date) {
+                if (lookups.incrementAndGet() == 1) throw new IllegalStateException("Offline");
+                return results.resultFor(userId, date);
+            }
+
+            public void saveCompletedResult(DailyResult unexpected) {
+                fail("A returning player must not save a second score");
+            }
+        };
+        CompletableFuture<DailyResult> opened = new CompletableFuture<>();
+        ChallengeGameView screen = onEdt(() -> GameComposition.createWithGoogle(
+                new DailyGameSession(player, clock, intermittent), key -> fail("Unexpected Google setup"),
+                () -> {}, result -> {
+                    opened.complete(result);
+                    return new JPanel();
+                }));
+        await("lookup error", () -> hasLabel(screen, "Could not check today's result. Check your connection."));
+        click(screen, "Retry");
+        assertEquals(saved, opened.get(5, TimeUnit.SECONDS));
+        assertEquals(2, lookups.get());
     }
 
     private DailyResult completeGame() {
