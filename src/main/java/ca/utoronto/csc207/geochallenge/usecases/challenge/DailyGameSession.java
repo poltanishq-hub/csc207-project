@@ -88,7 +88,7 @@ public final class DailyGameSession {
    * Converts the distance in kilometres to round points using exponential decay.
    *
    * @param distanceKm great-circle distance in kilometres
-   * @return points for a submitted guess, from 100 to 5000 inclusive
+   * @return points for a submitted guess, from 0 to 5000 inclusive
    */
   public static int scoreForDistance(double distanceKm) {
     double tuningConstant = 5000.0; // constant used to tune the scoring function

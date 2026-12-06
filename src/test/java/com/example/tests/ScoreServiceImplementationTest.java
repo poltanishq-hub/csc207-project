@@ -19,13 +19,13 @@ class ScoreServiceImplementationTest {
   @Test
   void oneThousandKilometresUsesSquaredDistanceDecay() {
     double longitude = Math.toDegrees(1000.0 / 6371.0);
-    assertEquals(3894, scoreService.getScore(new double[] {0, 0}, new double[] {0, longitude}));
+    assertEquals(4804, scoreService.getScore(new double[] {0, 0}, new double[] {0, longitude}));
   }
 
   @Test
-  void twoThousandKilometresEarns1839Points() {
+  void twoThousandKilometresEarns4261Points() {
     double longitude = Math.toDegrees(2000.0 / 6371.0);
-    assertEquals(1839, scoreService.getScore(new double[] {0, 0}, new double[] {0, longitude}));
+    assertEquals(4261, scoreService.getScore(new double[] {0, 0}, new double[] {0, longitude}));
   }
 
   @Test
