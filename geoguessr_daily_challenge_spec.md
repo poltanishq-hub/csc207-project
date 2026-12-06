@@ -69,7 +69,7 @@ These are user goals, not a prescription to create one interactor for every scre
 
 Use a simple, documented scoring rule for the MVP. Calculate great-circle distance with the Haversine formula, in kilometres, then:
 
-`roundScore = round(5000 * exp(-distanceKm / 2000))`
+`roundScore = round(5000 * exp(-(distanceKm / 2000)²))`
 
 Clamp the result to the range 0–5000. A daily total is the sum of the five round scores, from 0 to 25,000. This is the project's scoring rule, not a claim to reproduce GeoGuessr's exact scoring formula.
 
