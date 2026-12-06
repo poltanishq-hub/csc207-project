@@ -5,15 +5,9 @@ import ca.utoronto.csc207.geochallenge.interfaceadapters.navigation.AppNavigator
 import ca.utoronto.csc207.geochallenge.interfaceadapters.navigation.AppScreen;
 import ca.utoronto.csc207.geochallenge.interfaceadapters.viewmodels.RegisterViewModel;
 import java.awt.BorderLayout;
-import java.awt.Color;
-import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
-import java.awt.GridLayout;
-import java.awt.Insets;
 import java.util.Objects;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
-import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JTextArea;
@@ -75,19 +69,11 @@ public final class RegisterView extends JPanel {
   }
 
   private void buildLayout() {
-    setBorder(BorderFactory.createEmptyBorder(24, 160, 24, 160));
-
-    final JPanel form = new JPanel(new GridBagLayout());
-    GridBagConstraints constraints = new GridBagConstraints();
-    constraints.insets = new Insets(5, 6, 5, 6);
-    constraints.fill = GridBagConstraints.HORIZONTAL;
-    constraints.weightx = 1.0;
-
-    addRow(form, constraints, 0, "Username", usernameField);
-    addRow(form, constraints, 1, "Display name", displayNameField);
-    addRow(form, constraints, 2, "Email", emailField);
-    addRow(form, constraints, 3, "Password", passwordField);
-
+    AccountForm form = new AccountForm("Create an account");
+    form.field("Username", usernameField);
+    form.field("Display name", displayNameField);
+    form.field("Email", emailField);
+    form.field("Password", passwordField);
     errorMessage.setEditable(false);
     errorMessage.setFocusable(false);
     errorMessage.setBorder(BorderFactory.createEmptyBorder());
@@ -95,36 +81,10 @@ public final class RegisterView extends JPanel {
     errorMessage.setLineWrap(true);
     errorMessage.setWrapStyleWord(true);
     errorMessage.setFont(UIManager.getFont("Label.font"));
-    errorMessage.setForeground(new Color(170, 0, 0));
+    errorMessage.setForeground(AtlasTheme.ERROR);
     errorMessage.getAccessibleContext().setAccessibleName("Registration feedback");
-    constraints.gridx = 0;
-    constraints.gridy = 4;
-    constraints.gridwidth = 2;
-    form.add(errorMessage, constraints);
-
-    JPanel actions = new JPanel(new GridLayout(2, 1, 6, 6));
-    actions.add(registerButton);
-    actions.add(loginButton);
-    constraints.gridy = 5;
-    form.add(actions, constraints);
-
+    form.actions(errorMessage, registerButton, loginButton);
     add(form, BorderLayout.CENTER);
-  }
-
-  private static void addRow(
-      JPanel panel,
-      GridBagConstraints constraints,
-      int row,
-      String labelText,
-      java.awt.Component field) {
-    constraints.gridy = row;
-    constraints.gridx = 0;
-    constraints.gridwidth = 1;
-    constraints.weightx = 0.0;
-    panel.add(new JLabel(labelText), constraints);
-    constraints.gridx = 1;
-    constraints.weightx = 1.0;
-    panel.add(field, constraints);
   }
 
   private void bindActions() {

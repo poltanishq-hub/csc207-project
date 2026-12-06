@@ -5,7 +5,8 @@ import ca.utoronto.csc207.geochallenge.interfaceadapters.navigation.AppNavigator
 import ca.utoronto.csc207.geochallenge.interfaceadapters.navigation.AppScreen;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
-import java.awt.Font;
+import java.awt.Dimension;
+import java.awt.GraphicsEnvironment;
 import java.time.LocalDate;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
@@ -142,7 +143,10 @@ public final class MainFrame extends JFrame implements AppNavigator {
     this.friendsRefresh = friendsRefresh;
 
     setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-    setSize(900, 600);
+    Dimension available =
+        GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds().getSize();
+    setMinimumSize(new Dimension(Math.min(780, available.width), Math.min(560, available.height)));
+    setSize(Math.min(1040, available.width), Math.min(700, available.height));
     setLocationRelativeTo(null);
 
     cards.add(loginView, AppScreen.LOGIN.name());
@@ -164,7 +168,6 @@ public final class MainFrame extends JFrame implements AppNavigator {
       try {
         gameCard = gameFactory.apply(() -> leaveGame(AppScreen.HOME), this::openResultLeaderboard);
         cards.add(gameCard, AppScreen.GAME.name());
-        pack();
       } catch (IllegalStateException exception) {
         JOptionPane.showMessageDialog(
             this, exception.getMessage(), "Challenge unavailable", JOptionPane.ERROR_MESSAGE);
@@ -202,7 +205,7 @@ public final class MainFrame extends JFrame implements AppNavigator {
     panel.setBorder(BorderFactory.createEmptyBorder(28, 28, 28, 28));
 
     JLabel heading = new JLabel("GeoGuessr Daily Challenge", SwingConstants.CENTER);
-    heading.setFont(heading.getFont().deriveFont(Font.BOLD, 26.0f));
+    AtlasTheme.heading(heading, 32);
     JLabel status =
         new JLabel(
             "Screens are ready to be wired by the application composition root.",

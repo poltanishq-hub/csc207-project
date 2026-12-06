@@ -34,9 +34,11 @@ public final class JxGuessMap implements SwingGuessMap {
   public JxGuessMap(Runnable changed) {
     service.loadMap();
     viewer = service.getViewer();
-    service
-        .getMapPanel()
-        .add(new JLabel(viewer.getTileFactory().getInfo().getAttribution()), BorderLayout.SOUTH);
+    JLabel credit = new JLabel(viewer.getTileFactory().getInfo().getAttribution());
+    credit.setFont(credit.getFont().deriveFont(12f));
+    credit.setForeground(AtlasTheme.MUTED);
+    credit.setBorder(javax.swing.BorderFactory.createEmptyBorder(4, 8, 4, 8));
+    service.getMapPanel().add(credit, BorderLayout.SOUTH);
     service.onSelectionChanged(changed);
     service.enableUserMarker();
   }

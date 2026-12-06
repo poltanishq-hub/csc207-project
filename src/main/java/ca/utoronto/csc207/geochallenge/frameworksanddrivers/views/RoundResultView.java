@@ -1,9 +1,10 @@
 package ca.utoronto.csc207.geochallenge.frameworksanddrivers.views;
 
+import ca.utoronto.csc207.geochallenge.frameworksanddrivers.swing.AtlasTheme;
 import ca.utoronto.csc207.geochallenge.interfaceadapters.viewmodels.RoundViewModel;
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.FlowLayout;
-import java.awt.Font;
 import java.awt.GridLayout;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
@@ -47,13 +48,21 @@ public class RoundResultView extends JPanel implements PropertyChangeListener {
     super(new BorderLayout());
     this.viewModel = viewModel;
 
-    JPanel details = new JPanel(new GridLayout(0, 1, 0, 6));
-    details.setBorder(BorderFactory.createEmptyBorder(10, 14, 10, 14));
+    setBackground(Color.WHITE);
+    setBorder(
+        BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(AtlasTheme.LINE),
+            BorderFactory.createEmptyBorder(14, 16, 14, 16)));
+    JPanel details = new JPanel(new GridLayout(0, 1, 0, 7));
+    details.setOpaque(false);
+    AtlasTheme.heading(pointsLabel, 28);
+    pointsLabel.setForeground(AtlasTheme.GREEN);
+    details.add(pointsLabel);
     details.add(targetLabel);
     details.add(guessLabel);
     details.add(distanceLabel);
-    details.add(pointsLabel);
     JPanel content = new JPanel(new BorderLayout());
+    content.setOpaque(false);
     content.add(details, BorderLayout.NORTH);
     add(content, BorderLayout.CENTER);
     viewModel.addPropertyChangeListener(this);
@@ -67,10 +76,12 @@ public class RoundResultView extends JPanel implements PropertyChangeListener {
    */
   public RoundResultView(RoundViewModel viewModel, Runnable onNextRound) {
     this(viewModel);
-    roundLabel.setFont(roundLabel.getFont().deriveFont(Font.BOLD, 22f));
+    AtlasTheme.heading(roundLabel, 30);
+    AtlasTheme.primary(nextButton);
     add(roundLabel, BorderLayout.PAGE_START);
     nextButton.addActionListener(e -> onNextRound.run());
     JPanel buttons = new JPanel(new FlowLayout());
+    buttons.setOpaque(false);
     buttons.add(nextButton);
     add(buttons, BorderLayout.SOUTH);
   }
