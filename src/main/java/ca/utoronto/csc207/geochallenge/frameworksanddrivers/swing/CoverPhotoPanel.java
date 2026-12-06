@@ -13,16 +13,16 @@ import javax.imageio.ImageIO;
 import javax.swing.JPanel;
 
 /** Crops the cover photograph to its container and shades the lower caption area. */
-final class CoastPanel extends JPanel {
+final class CoverPhotoPanel extends JPanel {
   private static final BufferedImage IMAGE = readImage();
 
-  CoastPanel() {
+  CoverPhotoPanel() {
     super(new BorderLayout());
     setBackground(AtlasTheme.INK);
   }
 
   private static BufferedImage readImage() {
-    try (InputStream stream = CoastPanel.class.getResourceAsStream("/images/coastal-road.png")) {
+    try (InputStream stream = CoverPhotoPanel.class.getResourceAsStream("/images/toronto.png")) {
       return stream == null ? null : ImageIO.read(stream);
     } catch (IOException unreadable) {
       return null;
@@ -42,7 +42,9 @@ final class CoastPanel extends JPanel {
         int height = (int) Math.ceil(IMAGE.getHeight() * scale);
         g.setRenderingHint(
             RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-        g.drawImage(IMAGE, (w - width) / 2, (h - height) / 2, width, height, null);
+        // Keep the tower in frame when the portrait is cropped for the wide Home banner.
+        int top = (h - height) / 8;
+        g.drawImage(IMAGE, (w - width) / 2, top, width, height, null);
       }
       g.setPaint(
           new GradientPaint(0, h * .21f, new Color(9, 30, 27, 0), 0, h, new Color(8, 29, 27, 232)));

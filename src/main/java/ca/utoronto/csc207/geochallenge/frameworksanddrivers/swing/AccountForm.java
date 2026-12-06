@@ -24,7 +24,7 @@ final class AccountForm extends JPanel {
 
   AccountForm(String title) {
     super(new GridLayout(1, 2));
-    CoastPanel photo = new CoastPanel();
+    CoverPhotoPanel photo = new CoverPhotoPanel();
     photo.setBorder(BorderFactory.createEmptyBorder(30, 30, 36, 30));
     JPanel captions = new JPanel(new GridLayout(0, 1));
     captions.setOpaque(false);

@@ -144,7 +144,7 @@ public final class HomeView extends JPanel {
     header.add(welcomeLabel, BorderLayout.CENTER);
     header.add(logoutButton, BorderLayout.EAST);
 
-    CoastPanel cover = new CoastPanel();
+    CoverPhotoPanel cover = new CoverPhotoPanel();
     cover.setBorder(BorderFactory.createEmptyBorder(22, 30, 26, 30));
     JPanel caption = new JPanel();
     caption.setOpaque(false);
