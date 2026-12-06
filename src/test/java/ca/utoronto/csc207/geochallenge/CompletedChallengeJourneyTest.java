@@ -111,7 +111,7 @@ class CompletedChallengeJourneyTest {
       awaitButton(game, "Confirm guess");
       click(game, "Confirm guess");
       assertTrue(
-          onEdt(() -> hasLabel(game, "Points: " + String.format("%,d", perfect ? 5000 : 0))));
+          onEdt(() -> hasLabel(game, "Points: " + String.format("%,d", perfect ? 5000 : 100))));
       if (round < 5) {
         click(game, "Next round");
       }
@@ -123,7 +123,7 @@ class CompletedChallengeJourneyTest {
     assertEquals(5, original.size());
     for (int i = 0; i < 5; i++) {
       assertEquals(i + 1, original.get(i).get(0));
-      assertEquals(String.format("%,d", i % 2 == 0 ? 5000 : 0), original.get(i).get(4));
+      assertEquals(String.format("%,d", i % 2 == 0 ? 5000 : 100), original.get(i).get(4));
       assertEquals(
           i % 2 == 0
               ? String.format("%.2f, %.2f", 43.0, -79.0)
@@ -131,7 +131,7 @@ class CompletedChallengeJourneyTest {
           original.get(i).get(2));
     }
     assertEquals(
-        15000,
+        15200,
         results.resultFor(player.getUserId(), LocalDate.now(clock)).orElseThrow().getTotalScore());
     click(summary, "Home");
     awaitButton(home, "View today's results");
@@ -187,7 +187,7 @@ class CompletedChallengeJourneyTest {
     await(
         "score and five rows",
         () ->
-            hasLabel(view, String.format("%,d", 15000) + " / 25,000")
+            hasLabel(view, String.format("%,d", 15200) + " / 25,000")
                 && components(view, JTable.class).get(0).getRowCount() == 5);
     return view;
   }

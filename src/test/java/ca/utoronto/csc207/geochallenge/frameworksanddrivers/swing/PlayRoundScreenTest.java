@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
+import ca.utoronto.csc207.geochallenge.entities.GeoPoint;
 import ca.utoronto.csc207.geochallenge.frameworksanddrivers.dataaccess.InMemoryResultRepository;
 import ca.utoronto.csc207.geochallenge.testing.OfflineRoundMap;
 import ca.utoronto.csc207.geochallenge.usecases.challenge.DailyGameSession;
@@ -81,6 +82,42 @@ class PlayRoundScreenTest {
     assertTrue(game.savedResult().isEmpty());
     assertEquals(2, opens.get());
     assertEquals(2, loads.get());
+  }
+
+  @Test
+  void distantSecondGuessRevealsScoreAndAllowsRoundThree() throws Exception {
+    GeoPoint tokyo = new GeoPoint(35.66, 139.70);
+    RoundPhotoSource.Photo photo = new RoundPhotoSource.Photo(OfflineRoundMap.photo().image, tokyo);
+    screen =
+        onEdt(
+            () ->
+                new ChallengeGameView(
+                    game,
+                    target -> photo,
+                    changed -> map = new OfflineRoundMap(changed),
+                    () -> left.set(true),
+                    result -> fail("unfinished game opened results")));
+    confirmMapGuess(tokyo);
+    click(screen, "Next round");
+    GeoPoint berlin = new GeoPoint(52.510, 13.403);
+    confirmMapGuess(berlin);
+    assertTrue(onEdt(() -> hasLabel(screen, "Points: 207")));
+    click(screen, "Next round");
+    await(
+        "round three ready",
+        () -> hasLabel(screen, "Round 3 of 5") && button(screen, "Show map").isEnabled());
+  }
+
+  private void confirmMapGuess(GeoPoint guess) throws Exception {
+    await("photo ready", () -> button(screen, "Show map").isEnabled());
+    click(screen, "Show map");
+    onEdt(
+        () -> {
+          map.select(guess);
+          return null;
+        });
+    await("guess ready", () -> button(screen, "Confirm guess").isEnabled());
+    click(screen, "Confirm guess");
   }
 
   @Test

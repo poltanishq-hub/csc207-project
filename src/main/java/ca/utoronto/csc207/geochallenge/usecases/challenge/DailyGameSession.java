@@ -88,11 +88,12 @@ public final class DailyGameSession {
    * Converts the distance in kilometres to round points using exponential decay.
    *
    * @param distanceKm great-circle distance in kilometres
-   * @return points rounded to the nearest integer, up to 5000 for a nonnegative distance
+   * @return points for a submitted guess, from 100 to 5000 inclusive
    */
   public static int scoreForDistance(double distanceKm) {
-    double tuningConstant = 5000.0; // constant used to tune the scoring function
-    return (int) Math.round(5000 * Math.exp(-Math.pow(distanceKm / tuningConstant, 2)));
+    double scaledDistance = distanceKm / 5000.0;
+    int points = (int) Math.round(5000 * Math.exp(-(scaledDistance * scaledDistance)));
+    return Math.max(100, points);
   }
 
   /**
