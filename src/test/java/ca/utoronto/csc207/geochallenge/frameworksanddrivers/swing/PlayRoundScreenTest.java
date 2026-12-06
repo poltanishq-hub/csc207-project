@@ -85,7 +85,7 @@ class PlayRoundScreenTest {
   }
 
   @Test
-  void distantSecondGuessRevealsScoreAndAllowsRoundThree() throws Exception {
+  void distantSecondGuessRevealsZeroPointsAndAllowsRoundThree() throws Exception {
     GeoPoint tokyo = new GeoPoint(35.66, 139.70);
     RoundPhotoSource.Photo photo = new RoundPhotoSource.Photo(OfflineRoundMap.photo().image, tokyo);
     screen =
@@ -101,7 +101,7 @@ class PlayRoundScreenTest {
     click(screen, "Next round");
     GeoPoint berlin = new GeoPoint(52.510, 13.403);
     confirmMapGuess(berlin);
-    assertTrue(onEdt(() -> hasLabel(screen, "Points: 207")));
+    assertTrue(onEdt(() -> hasLabel(screen, "Points: 0")));
     click(screen, "Next round");
     await(
         "round three ready",

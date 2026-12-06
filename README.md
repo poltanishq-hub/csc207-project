@@ -61,7 +61,7 @@ As a player, I want to connect with friends and compare completed scores on glob
 
 1. The game loads the round’s photo and starts its two-minute timer.
 2. The player chooses **Show map**, clicks to place a marker, and can move it or return to the photo.
-3. **Confirm guess** locks the marker. The game calculates the great-circle distance in kilometres and awards `max(100, round(5000 × exp(−(distanceKm / 5000)²)))` points.
+3. **Confirm guess** locks the marker. The game calculates the great-circle distance in kilometres and awards `round(5000 × exp(−(distanceKm / 5000)²))` points.
 4. The reveal shows the target, the guess, the distance, and the points. After rounds one through four, the player advances with **Next round**.
 
 **Outcome** — The session records exactly one result for the round.
