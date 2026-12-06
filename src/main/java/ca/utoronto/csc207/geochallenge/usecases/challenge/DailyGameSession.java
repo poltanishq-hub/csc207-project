@@ -91,7 +91,7 @@ public final class DailyGameSession {
    * @return points rounded to the nearest integer, up to 5000 for a nonnegative distance
    */
   public static int scoreForDistance(double distanceKm) {
-    return (int) Math.round(5000 * Math.exp(-distanceKm / 2000.0));
+    return (int) Math.round(5000 * Math.exp(Math.pow(-distanceKm / 2000.0, 2)));
   }
 
   /**
