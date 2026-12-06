@@ -1,6 +1,6 @@
 package com.example.score;
 
-import ca.utoronto.csc207.geochallenge.usecases.challenge.DailyGameSession;
+import ca.utoronto.csc207.geochallenge.entities.RoundScoring;
 import com.example.maps.DistanceCalculator;
 
 /** Scores a location guess using its distance from the round image. */
@@ -14,7 +14,7 @@ public class ScoreServiceImplementation implements ScoreService {
 
     double distance = DistanceCalculator.calculateDistanceKm(userMarkerLocation, imageLocation);
 
-    return DailyGameSession.scoreForDistance(distance);
+    return RoundScoring.scoreForDistance(distance);
   }
 
   @Override

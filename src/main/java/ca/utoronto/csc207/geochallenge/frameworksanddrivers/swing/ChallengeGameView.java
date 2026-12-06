@@ -2,13 +2,9 @@ package ca.utoronto.csc207.geochallenge.frameworksanddrivers.swing;
 
 import ca.utoronto.csc207.geochallenge.entities.DailyResult;
 import ca.utoronto.csc207.geochallenge.entities.GeoPoint;
-import ca.utoronto.csc207.geochallenge.entities.RoundResult;
 import ca.utoronto.csc207.geochallenge.frameworksanddrivers.views.RoundResultView;
-import ca.utoronto.csc207.geochallenge.interfaceadapters.presenters.RoundResultPresenter;
+import ca.utoronto.csc207.geochallenge.interfaceadapters.controllers.DailyGameController;
 import ca.utoronto.csc207.geochallenge.interfaceadapters.viewmodels.RoundViewModel;
-import ca.utoronto.csc207.geochallenge.usecases.challenge.ChallengeTarget;
-import ca.utoronto.csc207.geochallenge.usecases.challenge.DailyGameSession;
-import ca.utoronto.csc207.geochallenge.usecases.challenge.RoundPhotoSource;
 import com.example.swing.SwingCountdownTimer;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
@@ -20,13 +16,13 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
+import java.beans.PropertyChangeEvent;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.function.Consumer;
 import java.util.function.Function;
-import java.util.function.Supplier;
 import javax.imageio.ImageIO;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -51,14 +47,8 @@ public final class ChallengeGameView extends JPanel {
     SwingGuessMap open(Runnable selectionChanged) throws IOException;
   }
 
-  /** Tracks guesses and saves the current player's daily result. */
-  private final DailyGameSession session;
-
-  /** Creates the image source when a playable round needs it. */
-  private final Supplier<RoundPhotoSource> photoFactory;
-
-  /** Supplies each round's photo and its capture location. */
-  private RoundPhotoSource photos;
+  private final DailyGameController controller;
+  private final RoundViewModel roundModel;
 
   /** Opens the interactive map and connects its selection callback. */
   private final MapFactory maps;
@@ -68,9 +58,6 @@ public final class ChallengeGameView extends JPanel {
 
   /** Creates the summary panel for a completed challenge. */
   private final Function<DailyResult, JPanel> resultScreen;
-
-  /** Publishes the completed round to the reveal model. */
-  private final RoundResultPresenter roundPresenter;
 
   /** Displays the completed round beside the map. */
   private final RoundResultView roundReveal;
@@ -137,48 +124,21 @@ public final class ChallengeGameView extends JPanel {
   /** Action currently assigned to the primary game button. */
   private Runnable primary;
 
-  /**
-   * Builds the game screen with an existing photo source.
-   *
-   * @param session player's ordered guesses and persistence for this daily challenge
-   * @param photos source of round images and their capture coordinates
-   * @param maps factory that opens a guess map and registers its selection callback
-   * @param home action that returns the player to the home screen
-   * @param resultScreen builds the summary panel for a completed result
-   */
+  /** Builds a game screen observing the model wired to its gameplay controller. */
   public ChallengeGameView(
-      DailyGameSession session,
-      RoundPhotoSource photos,
-      MapFactory maps,
-      Runnable home,
-      Function<DailyResult, JPanel> resultScreen) {
-    this(session, () -> photos, maps, home, resultScreen);
-  }
-
-  /**
-   * Builds the game screen with a photo source initialized when play begins.
-   *
-   * @param session player's ordered guesses and persistence for this daily challenge
-   * @param photoFactory factory invoked when a playable round needs a photo source
-   * @param maps factory that opens a guess map and registers its selection callback
-   * @param home action that returns the player to the home screen
-   * @param resultScreen builds the summary panel for a completed result
-   */
-  public ChallengeGameView(
-      DailyGameSession session,
-      Supplier<RoundPhotoSource> photoFactory,
+      DailyGameController controller,
+      RoundViewModel roundModel,
       MapFactory maps,
       Runnable home,
       Function<DailyResult, JPanel> resultScreen) {
     super(new BorderLayout(10, 10));
-    this.session = session;
-    this.photoFactory = photoFactory;
+    this.controller = controller;
+    this.roundModel = roundModel;
     this.maps = maps;
     this.home = home;
     this.resultScreen = resultScreen;
-    RoundViewModel roundModel = new RoundViewModel();
-    roundPresenter = new RoundResultPresenter(roundModel);
     roundReveal = new RoundResultView(roundModel);
+    roundModel.addPropertyChangeListener(this::gameChanged);
     roundReveal.setVisible(false);
     setPreferredSize(new Dimension(900, 620));
     AtlasTheme.page(this);
@@ -242,16 +202,49 @@ public final class ChallengeGameView extends JPanel {
     heading.setText("Today's challenge");
     message.setText("Checking your daily result…");
     primary("Loading…", null);
-    background(
-        session::savedResult,
-        saved -> saved.ifPresentOrElse(this::summary, this::startMap),
-        () ->
-            retry("Could not check today's result. Check your connection.", this::checkSavedGame));
+    runCommand(controller::checkSavedGame);
+  }
+
+  private void gameChanged(PropertyChangeEvent event) {
+    if (closed) {
+      return;
+    }
+    switch (event.getPropertyName()) {
+      case RoundViewModel.GAME_CHECKED:
+        if (roundModel.getSavedResult() == null) {
+          startMap();
+        } else {
+          summary(roundModel.getSavedResult());
+        }
+        break;
+      case RoundViewModel.PHOTO_LOADED:
+        decodePhoto();
+        break;
+      case RoundViewModel.ROUND_CHANGED:
+        showRoundResult();
+        break;
+      case RoundViewModel.GAME_SAVED:
+        leave.setEnabled(true);
+        message.setText("Score saved.");
+        primary(roundModel.getNextButtonText(), () -> summary(roundModel.getSavedResult()));
+        break;
+      case RoundViewModel.LOOKUP_FAILED:
+        retry((String) event.getNewValue(), this::checkSavedGame);
+        break;
+      case RoundViewModel.PHOTO_FAILED:
+        retry((String) event.getNewValue(), this::loadRound);
+        break;
+      case RoundViewModel.SAVE_FAILED:
+        leave.setEnabled(true);
+        retry((String) event.getNewValue(), this::saveFinalScore);
+        break;
+      default:
+        break;
+    }
   }
 
   private void startMap() {
     try {
-      photos = photoFactory.get();
       map =
           maps.open(
               () ->
@@ -273,7 +266,6 @@ public final class ChallengeGameView extends JPanel {
 
   private void loadRound() {
     roundReveal.setVisible(false);
-    final ChallengeTarget target = session.target(round);
     heading.setText("Round " + round + " of 5");
     message.setText("Loading the round photo…");
     primary("Loading…", null);
@@ -281,28 +273,30 @@ public final class ChallengeGameView extends JPanel {
     openMap.setEnabled(false);
     photo.showImage(null);
     photoCredit.setText("");
+    int requestedRound = round;
+    runCommand(() -> controller.loadPhoto(requestedRound));
+  }
+
+  private void decodePhoto() {
+    byte[] bytes = roundModel.getPhotoBytes();
     background(
         () -> {
-          RoundPhotoSource.Photo loaded = photos.load(target);
-          BufferedImage image = ImageIO.read(new ByteArrayInputStream(loaded.image));
+          BufferedImage image = ImageIO.read(new ByteArrayInputStream(bytes));
           if (image == null) {
             throw new IOException("Unreadable round image.");
           }
-          return new LoadedPhoto(image, loaded.position, loaded.credit);
+          return image;
         },
-        loaded -> {
-          actual = loaded.position;
-          photo.showImage(loaded.image);
-          photoCredit.setText(loaded.credit);
+        image -> {
+          actual = roundModel.getPhotoLocation();
+          photo.showImage(image);
+          photoCredit.setText(roundModel.getCredit());
           map.startRound(round);
           openMap.setEnabled(true);
           countdown.startRound(120);
           updateGuessControls();
         },
-        () ->
-            retry(
-                "Photo unavailable. Check your connection and Mapillary access token.",
-                this::loadRound));
+        () -> retry(RoundViewModel.PHOTO_UNAVAILABLE, this::loadRound));
   }
 
   private void showMap(boolean show) {
@@ -352,20 +346,18 @@ public final class ChallengeGameView extends JPanel {
     }
     countdown.endRound();
     GeoPoint guess = map.reveal(actual);
-    RoundResult result = session.finishRound(round, guess, actual);
     showMap(true);
-    showRoundResult(result);
+    controller.finishRound(round, guess, actual);
   }
 
-  void showRoundResult(RoundResult result) {
-    roundPresenter.present(result);
+  private void showRoundResult() {
     roundReveal.setVisible(true);
-    if (result.getRoundNumber() == 5) {
+    if (roundModel.isFinalRound()) {
       saveFinalScore();
     } else {
       message.setText("");
       primary(
-          "Next round",
+          roundModel.getNextButtonText(),
           () -> {
             round++;
             loadRound();
@@ -377,20 +369,11 @@ public final class ChallengeGameView extends JPanel {
     message.setText("");
     primary("Saving score…", null);
     leave.setEnabled(false);
-    background(
-        session::save,
-        result -> {
-          leave.setEnabled(true);
-          message.setText("Score saved.");
-          primary("View final results", () -> summary(result));
-        },
-        () -> {
-          leave.setEnabled(true);
-          retry("Your score could not be saved. Retry before leaving.", this::saveFinalScore);
-        });
+    runCommand(controller::saveGame);
   }
 
   private void summary(DailyResult result) {
+    closed = true;
     closeResources();
     removeAll();
     setBorder(null);
@@ -408,6 +391,20 @@ public final class ChallengeGameView extends JPanel {
   private void retry(String explanation, Runnable retry) {
     message.setText(explanation);
     primary("Retry", retry);
+  }
+
+  /** Commands publish their outcomes through the model, including recoverable I/O failures. */
+  private void runCommand(Runnable command) {
+    SwingWorker<Void, Void> task =
+        new SwingWorker<>() {
+          @Override
+          protected Void doInBackground() {
+            command.run();
+            return null;
+          }
+        };
+    worker = task;
+    task.execute();
   }
 
   private <T> void background(Callable<T> task, Consumer<T> success, Runnable failure) {
@@ -453,19 +450,6 @@ public final class ChallengeGameView extends JPanel {
     if (map != null) {
       map.close();
       map = null;
-    }
-  }
-
-  private static final class LoadedPhoto {
-    final BufferedImage image;
-    final GeoPoint position;
-
-    final String credit;
-
-    LoadedPhoto(BufferedImage image, GeoPoint position, String credit) {
-      this.credit = credit;
-      this.image = image;
-      this.position = position;
     }
   }
 

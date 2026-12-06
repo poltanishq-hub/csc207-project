@@ -8,8 +8,11 @@ import static org.junit.jupiter.api.Assertions.fail;
 
 import ca.utoronto.csc207.geochallenge.entities.DailyResult;
 import ca.utoronto.csc207.geochallenge.entities.GeoPoint;
-import ca.utoronto.csc207.geochallenge.entities.RoundResult;
 import ca.utoronto.csc207.geochallenge.frameworksanddrivers.views.RoundResultView;
+import ca.utoronto.csc207.geochallenge.interfaceadapters.controllers.DailyGameController;
+import ca.utoronto.csc207.geochallenge.interfaceadapters.presenters.RoundResultPresenter;
+import ca.utoronto.csc207.geochallenge.interfaceadapters.viewmodels.RoundViewModel;
+import ca.utoronto.csc207.geochallenge.usecases.challenge.ChallengeTarget;
 import ca.utoronto.csc207.geochallenge.usecases.challenge.DailyGameSession;
 import ca.utoronto.csc207.geochallenge.usecases.challenge.ResultRepository;
 import java.awt.Component;
@@ -53,23 +56,30 @@ class FinalScoreRetryTest {
             stored.set(result);
           }
         };
+    RoundViewModel model = new RoundViewModel();
+    Clock clock =
+        Clock.fixed(java.time.Instant.parse("2026-12-04T12:00:00Z"), java.time.ZoneOffset.UTC);
+    final String targetName = ChallengeTarget.forDate(LocalDate.now(clock)).get(4).name;
     DailyGameSession session =
-        new DailyGameSession(UUID.randomUUID(), Clock.systemUTC(), repository);
+        new DailyGameSession(
+            UUID.randomUUID(),
+            clock,
+            repository,
+            () -> target -> fail("Unexpected photo request"),
+            new RoundResultPresenter(model, SwingUtilities::invokeLater));
+    DailyGameController controller = new DailyGameController(session);
     GeoPoint point = new GeoPoint(43, -79);
     for (int round = 1; round < 5; round++) {
-      session.finishRound(round, point, point);
+      controller.finishRound(round, point, point);
     }
-    RoundResult finalRound = session.finishRound(5, null, point);
     BlockingQueue<String> actions = new LinkedBlockingQueue<>();
     AtomicReference<DailyResult> opened = new AtomicReference<>();
     SwingUtilities.invokeAndWait(
         () -> {
-          // The session is already complete. Keep the initial game lookup independent of Google
-          // Maps.
           view =
               new ChallengeGameView(
-                  session,
-                  target -> fail("Unexpected photo request"),
+                  controller,
+                  model,
                   changed -> {
                     throw new IOException("No map in this test");
                   },
@@ -88,15 +98,14 @@ class FinalScoreRetryTest {
     assertEquals("Retry", actions.poll(5, TimeUnit.SECONDS)); // Initial map lookup finished.
     SwingUtilities.invokeAndWait(
         () -> {
-          view.showRoundResult(finalRound);
-          assertMissedRoundIsVisible(session.target(5).name);
+          controller.finishRound(5, null, point);
         });
     assertEquals("Saving score…", actions.poll(5, TimeUnit.SECONDS));
     assertEquals("Retry", actions.poll(5, TimeUnit.SECONDS));
     SwingUtilities.invokeAndWait(
         () -> {
           assertEquals("Your score could not be saved. Retry before leaving.", message.getText());
-          assertMissedRoundIsVisible(session.target(5).name);
+          assertMissedRoundIsVisible(targetName);
           action.doClick(0);
           assertEquals("", message.getText());
           assertFalse(action.isEnabled());
@@ -106,7 +115,7 @@ class FinalScoreRetryTest {
     SwingUtilities.invokeAndWait(
         () -> {
           assertEquals("Score saved.", message.getText());
-          assertMissedRoundIsVisible(session.target(5).name);
+          assertMissedRoundIsVisible(targetName);
           action.doClick(0);
         });
     assertEquals(2, attempts.get());
