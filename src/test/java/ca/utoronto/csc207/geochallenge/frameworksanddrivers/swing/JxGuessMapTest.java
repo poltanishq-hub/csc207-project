@@ -6,8 +6,11 @@ import static ca.utoronto.csc207.geochallenge.testing.SwingTestSupport.onEdt;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 import ca.utoronto.csc207.geochallenge.entities.GeoPoint;
+import com.example.maps.JxMapService;
+import com.example.maps.MapServiceFactory;
 import java.awt.Dimension;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
@@ -29,7 +32,8 @@ class JxGuessMapTest {
     Path tile = tiles.resolve("tile.png");
     AtomicInteger changes = new AtomicInteger();
     AtomicReference<SwingGuessMap.Status> status = new AtomicReference<>();
-    JxGuessMap map = onEdt(() -> new JxGuessMap(changes::incrementAndGet));
+    JxMapService service = MapServiceFactory.getMapService();
+    JxGuessMap map = onEdt(() -> new JxGuessMap(service, changes::incrementAndGet));
     try {
       final JXMapViewer viewer =
           onEdt(
@@ -37,6 +41,7 @@ class JxGuessMapTest {
                 map.startRound(1);
                 JXMapViewer widget =
                     components(map.openPanel(status::set), JXMapViewer.class).get(0);
+                assertSame(service.getViewer(), widget);
                 widget.setTileFactory(
                     new DefaultTileFactory(
                         new VirtualEarthTileFactoryInfo(VirtualEarthTileFactoryInfo.MAP) {

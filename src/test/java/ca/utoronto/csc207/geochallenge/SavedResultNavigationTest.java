@@ -12,7 +12,6 @@ import ca.utoronto.csc207.geochallenge.entities.DailyResult;
 import ca.utoronto.csc207.geochallenge.entities.GeoPoint;
 import ca.utoronto.csc207.geochallenge.frameworksanddrivers.dataaccess.InMemoryResultRepository;
 import ca.utoronto.csc207.geochallenge.frameworksanddrivers.swing.ChallengeGameView;
-import ca.utoronto.csc207.geochallenge.frameworksanddrivers.swing.JxGuessMap;
 import ca.utoronto.csc207.geochallenge.frameworksanddrivers.views.FinalResultView;
 import ca.utoronto.csc207.geochallenge.interfaceadapters.presenters.RoundResultPresenter;
 import ca.utoronto.csc207.geochallenge.interfaceadapters.viewmodels.RoundViewModel;
@@ -58,7 +57,7 @@ class SavedResultNavigationTest {
                   photoInitializations.incrementAndGet();
                   return null;
                 },
-                JxGuessMap::new,
+                changed -> fail("A saved result should open without initializing the map"),
                 () -> {},
                 result -> {
                   opened.complete(result);
@@ -132,7 +131,7 @@ class SavedResultNavigationTest {
                     clock,
                     intermittent,
                     () -> fail("Unexpected photo initialization"),
-                    JxGuessMap::new,
+                    changed -> fail("A saved result should open without initializing the map"),
                     () -> {},
                     result -> {
                       opened.complete(result);

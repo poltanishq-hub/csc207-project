@@ -27,7 +27,7 @@ import org.jxmapviewer.viewer.Waypoint;
 import org.jxmapviewer.viewer.WaypointPainter;
 
 /** Displays the interactive waypoint map using JXMapViewer. */
-public class MapServiceImplementation implements MapService {
+public class MapServiceImplementation implements JxMapService {
 
   /** Creates a map service ready to be initialized with {@link #loadMap()}. */
   public MapServiceImplementation() {}
@@ -125,6 +125,7 @@ public class MapServiceImplementation implements MapService {
    *
    * @return the map widget created by loadMap
    */
+  @Override
   public JXMapViewer getViewer() {
     return mapViewer;
   }
@@ -134,6 +135,7 @@ public class MapServiceImplementation implements MapService {
    *
    * @param listener selection callback on the Swing event thread
    */
+  @Override
   public void onSelectionChanged(Runnable listener) {
     selectionChanged = listener;
   }

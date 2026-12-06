@@ -15,6 +15,7 @@ import ca.utoronto.csc207.geochallenge.usecases.challenge.GetDailyResultOutputDa
 import ca.utoronto.csc207.geochallenge.usecases.challenge.ResultRepository;
 import ca.utoronto.csc207.geochallenge.usecases.challenge.RoundPhotoSource;
 import com.example.mapillaryapi.MapillaryPhotoSource;
+import com.example.maps.MapServiceFactory;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -51,7 +52,7 @@ public final class GameComposition {
         clock,
         results,
         MapillaryPhotoSource::new,
-        JxGuessMap::new,
+        changed -> new JxGuessMap(MapServiceFactory.getMapService(), changed),
         home,
         result -> resultView(result, home, leaderboard));
   }
