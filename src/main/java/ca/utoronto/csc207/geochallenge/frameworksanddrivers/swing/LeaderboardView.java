@@ -13,6 +13,7 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.GridLayout;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -23,7 +24,6 @@ import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingConstants;
@@ -96,6 +96,8 @@ public final class LeaderboardView extends JPanel {
   private final JLabel roundDetailLabel =
       new JLabel("Select a player row to view round distances.");
 
+  private final JPanel roundDetailsPanel = new JPanel(new GridLayout(0, 3, 8, 4));
+
   /** Reloads data for the current screen. */
   private final JButton refreshButton = new JButton("Refresh");
 
@@ -143,11 +145,11 @@ public final class LeaderboardView extends JPanel {
   }
 
   private void buildLayout() {
-    setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
+    AtlasTheme.page(this);
 
-    titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 20f));
+    AtlasTheme.heading(titleLabel, 34);
 
-    JPanel datePanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 6, 0));
+    JPanel datePanel = new JPanel(new FlowLayout(FlowLayout.LEADING, 6, 0));
     datePanel.add(prevDayButton);
     datePanel.add(dateLabel);
     datePanel.add(nextDayButton);
@@ -159,28 +161,36 @@ public final class LeaderboardView extends JPanel {
 
     JPanel headerControls = new JPanel(new BorderLayout(8, 8));
     headerControls.add(titleLabel, BorderLayout.WEST);
-    headerControls.add(datePanel, BorderLayout.CENTER);
-    headerControls.add(scopePanel, BorderLayout.EAST);
+    headerControls.add(homeButton, BorderLayout.EAST);
+    JPanel filters = new JPanel(new BorderLayout());
+    filters.add(datePanel, BorderLayout.WEST);
+    filters.add(scopePanel, BorderLayout.EAST);
+    headerControls.add(filters, BorderLayout.SOUTH);
+    prevDayButton.getAccessibleContext().setAccessibleName("Previous challenge date");
+    nextDayButton.getAccessibleContext().setAccessibleName("Next challenge date");
 
     add(headerControls, BorderLayout.NORTH);
 
     table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-    table.setRowHeight(24);
+
     table.getColumnModel().getColumn(0).setPreferredWidth(45);
     table.getColumnModel().getColumn(1).setPreferredWidth(180);
     for (int col = 2; col <= 6; col++) {
       table.getColumnModel().getColumn(col).setPreferredWidth(55);
     }
-    table.getColumnModel().getColumn(7).setPreferredWidth(70);
+    table.getColumnModel().getColumn(7).setPreferredWidth(76);
+    table.getColumnModel().getColumn(7).setCellRenderer(new ScoreCellRenderer(25000));
     table.getColumnModel().getColumn(8).setPreferredWidth(80);
 
     JPanel centerPanel = new JPanel(new BorderLayout(6, 6));
-    centerPanel.add(new JScrollPane(table), BorderLayout.CENTER);
+    centerPanel.add(AtlasTheme.tablePane(table), BorderLayout.CENTER);
 
     JPanel infoPanel = new JPanel(new BorderLayout(4, 4));
     infoPanel.add(statusLabel, BorderLayout.NORTH);
     roundDetailLabel.setFont(roundDetailLabel.getFont().deriveFont(Font.PLAIN, 12f));
-    infoPanel.add(roundDetailLabel, BorderLayout.SOUTH);
+    infoPanel.add(roundDetailLabel, BorderLayout.CENTER);
+    infoPanel.add(roundDetailsPanel, BorderLayout.SOUTH);
+    roundDetailsPanel.setVisible(false);
     centerPanel.add(infoPanel, BorderLayout.SOUTH);
 
     add(centerPanel, BorderLayout.CENTER);
@@ -188,7 +198,7 @@ public final class LeaderboardView extends JPanel {
     JPanel bottomPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
     bottomPanel.add(refreshButton);
     bottomPanel.add(manageFriendsButton);
-    bottomPanel.add(homeButton);
+
     add(bottomPanel, BorderLayout.SOUTH);
 
     updateHeaderState();
@@ -257,8 +267,9 @@ public final class LeaderboardView extends JPanel {
   private void loadCurrentLeaderboard() {
     updateHeaderState();
     setBusy(true);
-    statusLabel.setForeground(Color.DARK_GRAY);
+    statusLabel.setForeground(AtlasTheme.MUTED);
     statusLabel.setText("Loading leaderboard...");
+    roundDetailsPanel.setVisible(false);
     roundDetailLabel.setText("Select a player row to view round distances.");
 
     final UUID userId = userSession.currentUser().map(PlayerProfile::getUserId).orElse(null);
@@ -309,13 +320,13 @@ public final class LeaderboardView extends JPanel {
     }
 
     if (!viewModel.getErrorMessage().isEmpty()) {
-      statusLabel.setForeground(new Color(170, 0, 0));
+      statusLabel.setForeground(AtlasTheme.ERROR);
       statusLabel.setText(viewModel.getErrorMessage());
     } else if (!viewModel.getEmptyMessage().isEmpty()) {
-      statusLabel.setForeground(Color.DARK_GRAY);
+      statusLabel.setForeground(AtlasTheme.MUTED);
       statusLabel.setText(viewModel.getEmptyMessage());
     } else {
-      statusLabel.setForeground(Color.DARK_GRAY);
+      statusLabel.setForeground(AtlasTheme.MUTED);
       statusLabel.setText("Showing " + viewModel.getRows().size() + " ranked player(s).");
     }
   }
@@ -324,35 +335,50 @@ public final class LeaderboardView extends JPanel {
     int selectedRowIndex = table.getSelectedRow();
     List<LeaderboardRow> rows = viewModel.getRows();
     if (selectedRowIndex < 0 || selectedRowIndex >= rows.size()) {
+      roundDetailsPanel.setVisible(false);
       roundDetailLabel.setText("Select a player row to view round distances.");
       return;
     }
 
     LeaderboardRow row = rows.get(selectedRowIndex);
-    StringBuilder details = new StringBuilder(row.getDisplayName()).append(": ");
-    List<RoundDetail> roundDetails = row.getRoundDetails();
-    for (int i = 0; i < roundDetails.size(); i++) {
-      RoundDetail detail = roundDetails.get(i);
-      if (i > 0) {
-        details.append(" | ");
-      }
-      details
-          .append("R")
-          .append(detail.getRoundNumber())
-          .append(": ")
-          .append(detail.getScore())
-          .append(" pts (")
-          .append(detail.getDistanceText())
-          .append(")");
+    roundDetailLabel.putClientProperty("html.disable", Boolean.TRUE);
+    roundDetailLabel.setText(row.getDisplayName());
+    roundDetailsPanel.removeAll();
+    for (RoundDetail detail : row.getRoundDetails()) {
+      JLabel score =
+          new JLabel(
+              "R"
+                  + detail.getRoundNumber()
+                  + ": "
+                  + detail.getScore()
+                  + " pts ("
+                  + detail.getDistanceText()
+                  + ")");
+      score.setOpaque(true);
+      score.setBackground(Color.WHITE);
+      score.setBorder(BorderFactory.createEmptyBorder(5, 8, 5, 8));
+      roundDetailsPanel.add(score);
     }
-    roundDetailLabel.setText(details.toString());
+    roundDetailsPanel.setVisible(roundDetailsPanel.getComponentCount() > 0);
+    roundDetailsPanel.revalidate();
+    roundDetailsPanel.repaint();
   }
 
   private void updateHeaderState() {
     dateLabel.setText("Date: " + selectedDate);
+    highlightScope(globalButton, selectedScope == LeaderboardScope.GLOBAL);
+    highlightScope(friendsButton, selectedScope == LeaderboardScope.FRIENDS);
     nextDayButton.setEnabled(selectedDate.isBefore(today()));
     globalButton.setEnabled(selectedScope != LeaderboardScope.GLOBAL);
     friendsButton.setEnabled(selectedScope != LeaderboardScope.FRIENDS);
+  }
+
+  private static void highlightScope(JButton button, boolean selected) {
+    button.putClientProperty(
+        "FlatLaf.style",
+        selected
+            ? "disabledBackground: #d5e8db; disabledText: #174f42; disabledBorderColor: #8ab19e"
+            : null);
   }
 
   private void setBusy(boolean busy) {

@@ -12,7 +12,6 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.Font;
 import java.awt.GridLayout;
 import java.awt.event.HierarchyEvent;
 import java.util.ArrayList;
@@ -134,27 +133,32 @@ public final class FriendsView extends JPanel {
   }
 
   private void buildLayout() {
-    setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
+    AtlasTheme.page(this);
 
-    titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 20f));
+    AtlasTheme.heading(titleLabel, 34);
+    AtlasTheme.primary(addFriendButton);
 
-    JPanel addPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
-    addPanel.add(new JLabel("Username:"));
+    JPanel addPanel = new JPanel(new FlowLayout(FlowLayout.LEADING, 6, 0));
+    JLabel username = new JLabel("Username");
+    username.setLabelFor(usernameField);
+    addPanel.add(username);
     addPanel.add(usernameField);
     addPanel.add(addFriendButton);
 
     JPanel topPanel = new JPanel(new BorderLayout(8, 8));
     topPanel.add(titleLabel, BorderLayout.WEST);
-    topPanel.add(addPanel, BorderLayout.EAST);
+    topPanel.add(homeButton, BorderLayout.EAST);
+    topPanel.add(addPanel, BorderLayout.SOUTH);
     add(topPanel, BorderLayout.NORTH);
 
     table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-    table.setRowHeight(24);
+    requestRows.setBackground(Color.WHITE);
+    requestPane.setBorder(BorderFactory.createLineBorder(AtlasTheme.LINE));
 
     JPanel centerPanel = new JPanel(new BorderLayout(6, 6));
     requestPane.setVisible(false);
     centerPanel.add(requestPane, BorderLayout.NORTH);
-    centerPanel.add(new JScrollPane(table), BorderLayout.CENTER);
+    centerPanel.add(AtlasTheme.tablePane(table), BorderLayout.CENTER);
     centerPanel.add(messageLabel, BorderLayout.SOUTH);
     add(centerPanel, BorderLayout.CENTER);
 
@@ -162,7 +166,7 @@ public final class FriendsView extends JPanel {
     bottomPanel.add(removeButton);
     bottomPanel.add(refreshButton);
     bottomPanel.add(leaderboardButton);
-    bottomPanel.add(homeButton);
+
     add(bottomPanel, BorderLayout.SOUTH);
 
     removeButton.setEnabled(false);
@@ -307,13 +311,17 @@ public final class FriendsView extends JPanel {
     updateAddButton();
     for (FriendsList.Request request : displayedRequests) {
       JPanel row = new JPanel(new BorderLayout());
+      row.setBorder(BorderFactory.createEmptyBorder(5, 12, 5, 8));
+      row.setBackground(Color.WHITE);
       PlayerProfile other = request.getOtherPlayer();
       JLabel name = new JLabel(other.getDisplayName() + "  @" + other.getUsername());
       name.putClientProperty("html.disable", Boolean.TRUE);
       row.add(name, BorderLayout.CENTER);
       JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
+      actions.setOpaque(false);
       if (request.isIncoming()) {
         JButton accept = new JButton("Accept");
+        AtlasTheme.primary(accept);
         accept.addActionListener(
             e -> run(user, () -> controller.acceptRequest(user, request.getId()), false));
         requestButtons.add(accept);
@@ -351,16 +359,16 @@ public final class FriendsView extends JPanel {
     }
 
     if (!viewModel.getErrorMessage().isEmpty()) {
-      messageLabel.setForeground(new Color(170, 0, 0));
+      messageLabel.setForeground(AtlasTheme.ERROR);
       messageLabel.setText(viewModel.getErrorMessage());
     } else if (!viewModel.getStatusMessage().isEmpty()) {
-      messageLabel.setForeground(new Color(0, 110, 0));
+      messageLabel.setForeground(AtlasTheme.GREEN);
       messageLabel.setText(viewModel.getStatusMessage());
     } else if (!viewModel.getEmptyMessage().isEmpty()) {
-      messageLabel.setForeground(Color.DARK_GRAY);
+      messageLabel.setForeground(AtlasTheme.MUTED);
       messageLabel.setText(viewModel.getEmptyMessage());
     } else {
-      messageLabel.setForeground(Color.DARK_GRAY);
+      messageLabel.setForeground(AtlasTheme.MUTED);
       messageLabel.setText(viewModel.getFriends().size() + " friend(s).");
     }
   }

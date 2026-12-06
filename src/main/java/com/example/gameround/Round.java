@@ -1,6 +1,7 @@
 package com.example.gameround;
 
 import ca.utoronto.csc207.geochallenge.GameComposition;
+import ca.utoronto.csc207.geochallenge.frameworksanddrivers.swing.AtlasTheme;
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 
@@ -24,6 +25,7 @@ public final class Round {
 
     SwingUtilities.invokeLater(
         () -> {
+          AtlasTheme.install();
           JFrame frame = new JFrame("GeoChallenge");
           frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
           frame.setContentPane(GameComposition.practice(frame::dispose, frame::dispose));

@@ -10,6 +10,7 @@ import ca.utoronto.csc207.geochallenge.frameworksanddrivers.dataaccess.SupabaseR
 import ca.utoronto.csc207.geochallenge.frameworksanddrivers.dataaccess.SupabaseResultRepository;
 import ca.utoronto.csc207.geochallenge.frameworksanddrivers.dataaccess.SupabaseSessionStore;
 import ca.utoronto.csc207.geochallenge.frameworksanddrivers.session.InMemoryUserSession;
+import ca.utoronto.csc207.geochallenge.frameworksanddrivers.swing.AtlasTheme;
 import ca.utoronto.csc207.geochallenge.frameworksanddrivers.swing.FriendsView;
 import ca.utoronto.csc207.geochallenge.frameworksanddrivers.swing.HomeView;
 import ca.utoronto.csc207.geochallenge.frameworksanddrivers.swing.LeaderboardView;
@@ -64,6 +65,7 @@ public final class Main {
   public static void main(String[] args) {
     SwingUtilities.invokeLater(
         () -> {
+          AtlasTheme.install();
           try {
             MainFrame mainFrame = createMainFrame();
             mainFrame.setVisible(true);

@@ -5,13 +5,7 @@ import ca.utoronto.csc207.geochallenge.interfaceadapters.navigation.AppNavigator
 import ca.utoronto.csc207.geochallenge.interfaceadapters.navigation.AppScreen;
 import ca.utoronto.csc207.geochallenge.interfaceadapters.viewmodels.LoginViewModel;
 import java.awt.BorderLayout;
-import java.awt.Color;
-import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
-import java.awt.GridLayout;
-import java.awt.Insets;
 import java.util.Objects;
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -66,46 +60,12 @@ public final class LoginView extends JPanel {
   }
 
   private void buildLayout() {
-    setBorder(BorderFactory.createEmptyBorder(32, 160, 32, 160));
-
-    final JPanel form = new JPanel(new GridBagLayout());
-    GridBagConstraints constraints = new GridBagConstraints();
-    constraints.insets = new Insets(6, 6, 6, 6);
-    constraints.fill = GridBagConstraints.HORIZONTAL;
-    constraints.weightx = 1.0;
-
-    addRow(form, constraints, 0, "Email", emailField);
-    addRow(form, constraints, 1, "Password", passwordField);
-
-    errorLabel.setForeground(new Color(170, 0, 0));
-    constraints.gridx = 0;
-    constraints.gridy = 2;
-    constraints.gridwidth = 2;
-    form.add(errorLabel, constraints);
-
-    JPanel actions = new JPanel(new GridLayout(2, 1, 6, 6));
-    actions.add(loginButton);
-    actions.add(registerButton);
-    constraints.gridy = 3;
-    form.add(actions, constraints);
-
+    AccountForm form = new AccountForm("Welcome back");
+    form.field("Email", emailField);
+    form.field("Password", passwordField);
+    errorLabel.setForeground(AtlasTheme.ERROR);
+    form.actions(errorLabel, loginButton, registerButton);
     add(form, BorderLayout.CENTER);
-  }
-
-  private static void addRow(
-      JPanel panel,
-      GridBagConstraints constraints,
-      int row,
-      String labelText,
-      java.awt.Component field) {
-    constraints.gridy = row;
-    constraints.gridx = 0;
-    constraints.gridwidth = 1;
-    constraints.weightx = 0.0;
-    panel.add(new JLabel(labelText), constraints);
-    constraints.gridx = 1;
-    constraints.weightx = 1.0;
-    panel.add(field, constraints);
   }
 
   private void bindActions() {

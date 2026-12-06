@@ -12,9 +12,13 @@ import ca.utoronto.csc207.geochallenge.usecases.challenge.RoundPhotoSource;
 import com.example.swing.SwingCountdownTimer;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Font;
 import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -28,6 +32,7 @@ import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 
@@ -176,22 +181,39 @@ public final class ChallengeGameView extends JPanel {
     roundReveal = new RoundResultView(roundModel);
     roundReveal.setVisible(false);
     setPreferredSize(new Dimension(900, 620));
-    setBorder(BorderFactory.createEmptyBorder(12, 18, 12, 18));
+    AtlasTheme.page(this);
+    AtlasTheme.heading(heading, 30);
     JPanel top = new JPanel(new BorderLayout());
     top.add(heading, BorderLayout.WEST);
-    top.add(timer.getTimerLabel(), BorderLayout.EAST);
-    final JPanel bottom = new JPanel(new BorderLayout());
-    JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+    JLabel time = timer.getTimerLabel();
+    time.setOpaque(true);
+    time.setBackground(AtlasTheme.INK);
+    time.setForeground(Color.WHITE);
+    time.setFont(new Font(Font.MONOSPACED, Font.BOLD, 21));
+    time.setBorder(BorderFactory.createEmptyBorder(4, 14, 4, 14));
+    time.getAccessibleContext().setAccessibleName("Time remaining");
+    top.add(time, BorderLayout.EAST);
+    final JPanel bottom = new JPanel(new BorderLayout(0, 8));
+    JPanel buttons = new JPanel(new FlowLayout(FlowLayout.TRAILING, 6, 0));
+    AtlasTheme.primary(action);
     buttons.add(openMap);
     buttons.add(retryMap);
     buttons.add(action);
-    buttons.add(leave);
+    JPanel controls = new JPanel(new BorderLayout());
+    controls.add(leave, BorderLayout.WEST);
+    controls.add(buttons, BorderLayout.EAST);
+    message.setForeground(AtlasTheme.MUTED);
     bottom.add(message, BorderLayout.NORTH);
-    bottom.add(buttons, BorderLayout.SOUTH);
+    bottom.add(controls, BorderLayout.SOUTH);
     add(top, BorderLayout.NORTH);
     JPanel clue = new JPanel(new BorderLayout());
     clue.add(photo, BorderLayout.CENTER);
     photoCredit.putClientProperty("html.disable", Boolean.TRUE);
+    photoCredit.setOpaque(true);
+    photoCredit.setBackground(AtlasTheme.INK);
+    photoCredit.setForeground(Color.WHITE);
+    photoCredit.setFont(photoCredit.getFont().deriveFont(12f));
+    photoCredit.setBorder(BorderFactory.createEmptyBorder(5, 12, 5, 12));
     clue.add(photoCredit, BorderLayout.SOUTH);
     cards.add(clue, "photo");
     add(cards, BorderLayout.CENTER);
@@ -371,6 +393,7 @@ public final class ChallengeGameView extends JPanel {
   private void summary(DailyResult result) {
     closeResources();
     removeAll();
+    setBorder(null);
     add(resultScreen.apply(result), BorderLayout.CENTER);
     revalidate();
     repaint();
@@ -449,8 +472,18 @@ public final class ChallengeGameView extends JPanel {
   private static final class PhotoPanel extends JPanel {
     private BufferedImage image;
 
+    private final JLabel placeholder = new JLabel("Awaiting street photo", SwingConstants.CENTER);
+
+    PhotoPanel() {
+      super(new BorderLayout());
+      setBackground(AtlasTheme.INK);
+      placeholder.setForeground(Color.WHITE);
+      add(placeholder, BorderLayout.CENTER);
+    }
+
     void showImage(BufferedImage next) {
       image = next;
+      placeholder.setVisible(next == null);
       repaint();
     }
 
@@ -468,7 +501,11 @@ public final class ChallengeGameView extends JPanel {
                   (double) getHeight() / image.getHeight()));
       int w = (int) (image.getWidth() * scale);
       int h = (int) (image.getHeight() * scale);
-      g.drawImage(image, (getWidth() - w) / 2, (getHeight() - h) / 2, w, h, null);
+      Graphics2D scaled = (Graphics2D) g.create();
+      scaled.setRenderingHint(
+          RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+      scaled.drawImage(image, (getWidth() - w) / 2, (getHeight() - h) / 2, w, h, null);
+      scaled.dispose();
     }
   }
 }

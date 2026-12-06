@@ -6,7 +6,9 @@ import ca.utoronto.csc207.geochallenge.interfaceadapters.navigation.AppNavigator
 import ca.utoronto.csc207.geochallenge.interfaceadapters.navigation.AppScreen;
 import ca.utoronto.csc207.geochallenge.usecases.auth.UserSession;
 import java.awt.BorderLayout;
-import java.awt.GridLayout;
+import java.awt.Color;
+import java.awt.FlowLayout;
+import java.awt.Font;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -16,6 +18,7 @@ import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.function.BiPredicate;
 import javax.swing.BorderFactory;
+import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -134,20 +137,49 @@ public final class HomeView extends JPanel {
   }
 
   private void buildLayout() {
-    setBorder(BorderFactory.createEmptyBorder(32, 48, 32, 48));
-    JPanel information = new JPanel(new GridLayout(3, 1, 6, 6));
-    information.add(welcomeLabel);
-    information.add(dateLabel);
-    information.add(completionLabel);
-    add(information, BorderLayout.NORTH);
+    AtlasTheme.page(this);
+    JPanel header = new JPanel(new BorderLayout(12, 0));
+    welcomeLabel.setFont(welcomeLabel.getFont().deriveFont(Font.BOLD, 16f));
+    welcomeLabel.putClientProperty("html.disable", Boolean.TRUE);
+    header.add(welcomeLabel, BorderLayout.CENTER);
+    header.add(logoutButton, BorderLayout.EAST);
 
-    JPanel actions = new JPanel(new GridLayout(4, 1, 8, 8));
-    actions.add(playButton);
-    actions.add(leaderboardButton);
-    actions.add(friendsButton);
-    actions.add(logoutButton);
-    add(actions, BorderLayout.CENTER);
-    add(statusLabel, BorderLayout.SOUTH);
+    CoastPanel cover = new CoastPanel();
+    cover.setBorder(BorderFactory.createEmptyBorder(22, 30, 26, 30));
+    JPanel caption = new JPanel();
+    caption.setOpaque(false);
+    caption.setLayout(new BoxLayout(caption, BoxLayout.PAGE_AXIS));
+    JLabel title = new JLabel("Daily challenge");
+    AtlasTheme.heading(title, 46);
+    title.setForeground(Color.WHITE);
+    dateLabel.setForeground(Color.WHITE);
+    dateLabel.setFont(dateLabel.getFont().deriveFont(Font.BOLD));
+    JLabel rules = new JLabel("5 rounds   /   2 minutes per round");
+    rules.setForeground(Color.WHITE);
+    caption.add(dateLabel);
+    caption.add(title);
+    caption.add(rules);
+    AtlasTheme.primary(playButton);
+    JPanel heroActions = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
+    heroActions.setOpaque(false);
+    heroActions.setBorder(BorderFactory.createEmptyBorder(12, 0, 0, 0));
+    heroActions.add(playButton);
+    JPanel heroContent = new JPanel(new BorderLayout());
+    heroContent.setOpaque(false);
+    heroContent.add(caption, BorderLayout.CENTER);
+    heroContent.add(heroActions, BorderLayout.SOUTH);
+    cover.add(heroContent, BorderLayout.SOUTH);
+    add(cover, BorderLayout.CENTER);
+    add(header, BorderLayout.NORTH);
+
+    JPanel navigation = new JPanel(new FlowLayout(FlowLayout.LEADING, 6, 0));
+    navigation.add(leaderboardButton);
+    navigation.add(friendsButton);
+    JPanel footer = new JPanel(new BorderLayout(12, 8));
+    footer.add(completionLabel, BorderLayout.CENTER);
+    footer.add(navigation, BorderLayout.EAST);
+    footer.add(statusLabel, BorderLayout.SOUTH);
+    add(footer, BorderLayout.SOUTH);
   }
 
   private void bindActions(Runnable playChallenge) {

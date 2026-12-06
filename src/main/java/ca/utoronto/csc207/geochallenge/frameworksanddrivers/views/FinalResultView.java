@@ -1,17 +1,20 @@
 package ca.utoronto.csc207.geochallenge.frameworksanddrivers.views;
 
+import ca.utoronto.csc207.geochallenge.frameworksanddrivers.swing.AtlasTheme;
+import ca.utoronto.csc207.geochallenge.frameworksanddrivers.swing.ScoreCellRenderer;
 import ca.utoronto.csc207.geochallenge.interfaceadapters.viewmodels.ResultViewModel;
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.time.LocalDate;
 import java.util.function.Consumer;
+import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
@@ -65,10 +68,19 @@ public class FinalResultView extends JPanel implements PropertyChangeListener {
     this.viewModel.addPropertyChangeListener(this); // informs of data change
 
     // At the top of the screen (title and total)
-    titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 22f));
-    totalLabel.setFont(totalLabel.getFont().deriveFont(Font.BOLD, 28f));
+    AtlasTheme.page(this);
+    titleLabel.setHorizontalAlignment(SwingConstants.LEADING);
+    totalLabel.setHorizontalAlignment(SwingConstants.LEADING);
+    messageLabel.setHorizontalAlignment(SwingConstants.LEADING);
+    titleLabel.setForeground(Color.WHITE);
+    titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 16f));
+    AtlasTheme.heading(totalLabel, 42);
+    totalLabel.setForeground(Color.WHITE);
+    messageLabel.setForeground(Color.WHITE);
 
     JPanel topPanel = new JPanel(new BorderLayout());
+    topPanel.setBackground(AtlasTheme.INK);
+    topPanel.setBorder(BorderFactory.createEmptyBorder(18, 22, 18, 22));
     topPanel.add(titleLabel, BorderLayout.NORTH);
     topPanel.add(totalLabel, BorderLayout.CENTER);
     topPanel.add(messageLabel, BorderLayout.SOUTH);
@@ -92,14 +104,19 @@ public class FinalResultView extends JPanel implements PropertyChangeListener {
     leaderboardButton.addActionListener(e -> onLeaderboard.run());
     homeButton.addActionListener(e -> onHome.run());
 
-    JPanel buttonPanel = new JPanel(new FlowLayout());
+    AtlasTheme.primary(leaderboardButton);
+    JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.TRAILING, 8, 0));
     buttonPanel.add(leaderboardButton);
     buttonPanel.add(homeButton);
 
     // Combining the layout
-    setLayout(new BorderLayout());
+    setLayout(new BorderLayout(12, 14));
     add(topPanel, BorderLayout.NORTH);
-    add(new JScrollPane(table), BorderLayout.CENTER);
+    table.getColumnModel().getColumn(0).setPreferredWidth(55);
+    table.getColumnModel().getColumn(1).setPreferredWidth(230);
+    table.getColumnModel().getColumn(2).setPreferredWidth(130);
+    table.getColumnModel().getColumn(4).setCellRenderer(new ScoreCellRenderer(5000));
+    add(AtlasTheme.tablePane(table), BorderLayout.CENTER);
     add(buttonPanel, BorderLayout.SOUTH);
   }
 
