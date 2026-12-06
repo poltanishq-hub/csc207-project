@@ -5,12 +5,17 @@ import ca.utoronto.csc207.geochallenge.frameworksanddrivers.dataaccess.InMemoryR
 import ca.utoronto.csc207.geochallenge.frameworksanddrivers.swing.ChallengeGameView;
 import ca.utoronto.csc207.geochallenge.frameworksanddrivers.swing.JxGuessMap;
 import ca.utoronto.csc207.geochallenge.frameworksanddrivers.views.FinalResultView;
+import ca.utoronto.csc207.geochallenge.interfaceadapters.controllers.DailyGameController;
 import ca.utoronto.csc207.geochallenge.interfaceadapters.presenters.ChallengePresenter;
+import ca.utoronto.csc207.geochallenge.interfaceadapters.presenters.RoundResultPresenter;
 import ca.utoronto.csc207.geochallenge.interfaceadapters.viewmodels.ResultViewModel;
+import ca.utoronto.csc207.geochallenge.interfaceadapters.viewmodels.RoundViewModel;
 import ca.utoronto.csc207.geochallenge.usecases.challenge.DailyGameSession;
 import ca.utoronto.csc207.geochallenge.usecases.challenge.GetDailyResultOutputData;
+import ca.utoronto.csc207.geochallenge.usecases.challenge.ResultRepository;
 import ca.utoronto.csc207.geochallenge.usecases.challenge.RoundPhotoSource;
 import com.example.mapillaryapi.MapillaryPhotoSource;
+import com.example.maps.MapServiceFactory;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -18,6 +23,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 
 /**
  * Wires the Mapillary and JXMapViewer adapters at the edge of the application when Play is opened.
@@ -28,28 +34,27 @@ public final class GameComposition {
   /**
    * Builds the daily game and opens the leaderboard for the date of its result.
    *
-   * @param session player's ordered guesses and persistence for this daily challenge
+   * @param player signed-in player
+   * @param clock clock for the challenge date
+   * @param results repository for completed games
    * @param home action that returns the player to the home screen
    * @param leaderboard action that opens rankings for the completed challenge date
-   * @return a game panel wired to the supplied daily session
+   * @return the daily game panel for this player
    */
   public static ChallengeGameView create(
-      DailyGameSession session, Runnable home, Consumer<LocalDate> leaderboard) {
+      UUID player,
+      Clock clock,
+      ResultRepository results,
+      Runnable home,
+      Consumer<LocalDate> leaderboard) {
     return createGame(
-        session, MapillaryPhotoSource::new, home, result -> resultView(result, home, leaderboard));
-  }
-
-  /**
-   * Builds the daily game with a leaderboard action that takes no date.
-   *
-   * @param session player's ordered guesses and persistence for this daily challenge
-   * @param home action that returns the player to the home screen
-   * @param leaderboard navigation action for the leaderboard
-   * @return a game panel wired to the supplied daily session
-   */
-  public static ChallengeGameView create(
-      DailyGameSession session, Runnable home, Runnable leaderboard) {
-    return create(session, home, date -> leaderboard.run());
+        player,
+        clock,
+        results,
+        MapillaryPhotoSource::new,
+        changed -> new JxGuessMap(MapServiceFactory.getMapService(), changed),
+        home,
+        result -> resultView(result, home, leaderboard));
   }
 
   /**
@@ -61,9 +66,7 @@ public final class GameComposition {
    */
   public static ChallengeGameView practice(Runnable home, Consumer<LocalDate> leaderboard) {
     return create(
-        new DailyGameSession(UUID.randomUUID(), Clock.systemUTC(), new InMemoryResultRepository()),
-        home,
-        leaderboard);
+        UUID.randomUUID(), Clock.systemUTC(), new InMemoryResultRepository(), home, leaderboard);
   }
 
   /**
@@ -85,11 +88,27 @@ public final class GameComposition {
     return view;
   }
 
-  static ChallengeGameView createGame(
-      DailyGameSession session,
+  /** Wires one game to its photo provider, map, result store, and navigation callbacks. */
+  public static ChallengeGameView createGame(
+      UUID player,
+      Clock clock,
+      ResultRepository results,
       Supplier<RoundPhotoSource> photos,
+      ChallengeGameView.MapFactory maps,
       Runnable home,
       Function<DailyResult, JPanel> resultScreen) {
-    return new ChallengeGameView(session, photos, JxGuessMap::new, home, resultScreen);
+    RoundViewModel model = new RoundViewModel();
+    RoundResultPresenter presenter =
+        new RoundResultPresenter(model, GameComposition::onDisplayThread);
+    DailyGameSession game = new DailyGameSession(player, clock, results, photos, presenter);
+    return new ChallengeGameView(new DailyGameController(game), model, maps, home, resultScreen);
+  }
+
+  private static void onDisplayThread(Runnable update) {
+    if (SwingUtilities.isEventDispatchThread()) {
+      update.run();
+    } else {
+      SwingUtilities.invokeLater(update);
+    }
   }
 }

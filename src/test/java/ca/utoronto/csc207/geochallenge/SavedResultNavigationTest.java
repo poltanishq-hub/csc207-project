@@ -13,7 +13,11 @@ import ca.utoronto.csc207.geochallenge.entities.GeoPoint;
 import ca.utoronto.csc207.geochallenge.frameworksanddrivers.dataaccess.InMemoryResultRepository;
 import ca.utoronto.csc207.geochallenge.frameworksanddrivers.swing.ChallengeGameView;
 import ca.utoronto.csc207.geochallenge.frameworksanddrivers.views.FinalResultView;
+import ca.utoronto.csc207.geochallenge.interfaceadapters.presenters.RoundResultPresenter;
+import ca.utoronto.csc207.geochallenge.interfaceadapters.viewmodels.RoundViewModel;
+import ca.utoronto.csc207.geochallenge.usecases.challenge.ChallengeTarget;
 import ca.utoronto.csc207.geochallenge.usecases.challenge.DailyGameSession;
+import ca.utoronto.csc207.geochallenge.usecases.challenge.FinishRoundInputData;
 import ca.utoronto.csc207.geochallenge.usecases.challenge.ResultRepository;
 import java.awt.Component;
 import java.awt.Container;
@@ -46,11 +50,14 @@ class SavedResultNavigationTest {
     SwingUtilities.invokeAndWait(
         () ->
             GameComposition.createGame(
-                new DailyGameSession(player, clock, results),
+                player,
+                clock,
+                results,
                 () -> {
                   photoInitializations.incrementAndGet();
                   return null;
                 },
+                changed -> fail("A saved result should open without initializing the map"),
                 () -> {},
                 result -> {
                   opened.complete(result);
@@ -67,8 +74,7 @@ class SavedResultNavigationTest {
     SwingUtilities.invokeAndWait(
         () -> {
           ChallengeGameView game =
-              GameComposition.create(
-                  new DailyGameSession(player, clock, results), () -> {}, () -> {});
+              GameComposition.create(player, clock, results, () -> {}, date -> {});
           game.addContainerListener(
               new ContainerAdapter() {
                 @Override
@@ -85,10 +91,11 @@ class SavedResultNavigationTest {
           JTable table = findTable(summary);
           assertNotNull(table);
           assertEquals(5, table.getRowCount());
-          DailyGameSession session = new DailyGameSession(player, clock, results);
           for (int row = 0; row < 5; row++) {
             assertEquals(row + 1, table.getValueAt(row, 0));
-            assertEquals(session.target(row + 1).name, table.getValueAt(row, 1));
+            assertEquals(
+                ChallengeTarget.forDate(LocalDate.now(clock)).get(row).name,
+                table.getValueAt(row, 1));
             assertEquals(
                 String.format("%,d", saved.getRoundResults().get(row).getScore()),
                 table.getValueAt(row, 4));
@@ -120,8 +127,11 @@ class SavedResultNavigationTest {
         onEdt(
             () ->
                 GameComposition.createGame(
-                    new DailyGameSession(player, clock, intermittent),
+                    player,
+                    clock,
+                    intermittent,
                     () -> fail("Unexpected photo initialization"),
+                    changed -> fail("A saved result should open without initializing the map"),
                     () -> {},
                     result -> {
                       opened.complete(result);
@@ -136,12 +146,20 @@ class SavedResultNavigationTest {
   }
 
   private DailyResult completeGame() {
-    DailyGameSession game = new DailyGameSession(player, clock, results);
+    RoundViewModel model = new RoundViewModel();
+    DailyGameSession game =
+        new DailyGameSession(
+            player,
+            clock,
+            results,
+            () -> target -> fail("Unexpected photo"),
+            new RoundResultPresenter(model, Runnable::run));
     for (int round = 1; round <= 5; round++) {
-      GeoPoint target = game.target(round).searchPoint;
-      game.finishRound(round, round == 3 ? null : target, target);
+      GeoPoint target = ChallengeTarget.forDate(LocalDate.now(clock)).get(round - 1).searchPoint;
+      game.finishRound(new FinishRoundInputData(round, round == 3 ? null : target, target));
     }
-    return game.save();
+    game.saveGame();
+    return model.getSavedResult();
   }
 
   private static JTable findTable(Container parent) {

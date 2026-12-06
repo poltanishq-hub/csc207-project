@@ -3,6 +3,7 @@ package ca.utoronto.csc207.geochallenge.usecases.challenge;
 import ca.utoronto.csc207.geochallenge.entities.DailyResult;
 import ca.utoronto.csc207.geochallenge.entities.GeoPoint;
 import ca.utoronto.csc207.geochallenge.entities.RoundResult;
+import ca.utoronto.csc207.geochallenge.entities.RoundScoring;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -10,9 +11,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 /** One player's ordered guesses for the Toronto date pinned when they entered the challenge. */
-public final class DailyGameSession {
+public final class DailyGameSession implements DailyGameInputBoundary {
+  private final DailyGameOutputBoundary output;
+  private final Supplier<RoundPhotoSource> photoFactory;
+  private RoundPhotoSource photos;
   private final UUID player;
   private final Clock clock;
   private final LocalDate date;
@@ -27,11 +32,20 @@ public final class DailyGameSession {
    * @param player ID of the player taking the daily challenge
    * @param clock clock used to pin the Toronto challenge date and timestamp completion
    * @param results repository used to look up and save completed challenges
+   * @param photoFactory lazy source of attributed round images
+   * @param output receives gameplay outcomes and recoverable failures
    */
-  public DailyGameSession(UUID player, Clock clock, ResultRepository results) {
+  public DailyGameSession(
+      UUID player,
+      Clock clock,
+      ResultRepository results,
+      Supplier<RoundPhotoSource> photoFactory,
+      DailyGameOutputBoundary output) {
     this.player = player;
     this.clock = clock;
     this.results = results;
+    this.output = output;
+    this.photoFactory = photoFactory;
     date = LocalDate.now(clock.withZone(ZoneId.of("America/Toronto")));
     targets = ChallengeTarget.forDate(date);
   }
@@ -41,7 +55,7 @@ public final class DailyGameSession {
    *
    * @return the saved result, or empty if the player has not completed this challenge
    */
-  public Optional<DailyResult> savedResult() {
+  private Optional<DailyResult> savedResult() {
     return results.resultFor(player, date);
   }
 
@@ -51,60 +65,95 @@ public final class DailyGameSession {
    * @param round one-based round number
    * @return the catalogue entry for the requested round
    */
-  public ChallengeTarget target(int round) {
+  private ChallengeTarget target(int round) {
     return targets.get(round - 1);
   }
 
-  /**
-   * Records a guess or missed round and completes the result after the final round.
-   *
-   * @param round one-based round number
-   * @param guess selected point, or {@code null} for a missed guess
-   * @param photoLocation actual capture coordinates used to score a submitted guess
-   * @return the recorded guess, distance and score, or a zero-point missed round
-   * @throws IllegalStateException if the round is repeated, skipped, or follows the final round
-   */
-  public RoundResult finishRound(int round, GeoPoint guess, GeoPoint photoLocation) {
+  @Override
+  public void checkSavedGame() {
+    Optional<DailyResult> saved;
+    try {
+      saved = savedResult();
+    } catch (RuntimeException unavailable) {
+      output.lookupFailed();
+      return;
+    }
+    output.savedGameChecked(saved);
+  }
+
+  @Override
+  public void loadPhoto(int round) {
+    ChallengeTarget target = target(round);
+    if (photos == null) {
+      try {
+        photos = photoFactory.get();
+      } catch (RuntimeException configurationError) {
+        output.photoFailed(configurationError.getMessage());
+        return;
+      }
+    }
+    RoundPhotoSource.Photo photo;
+    try {
+      photo = photos.load(target);
+      if (photo == null || photo.image == null || photo.position == null) {
+        output.photoFailed(null);
+        return;
+      }
+    } catch (Exception unavailable) {
+      if (unavailable instanceof InterruptedException) {
+        Thread.currentThread().interrupt();
+      }
+      output.photoFailed(null);
+      return;
+    }
+    output.photoLoaded(photo);
+  }
+
+  @Override
+  public void finishRound(FinishRoundInputData input) {
+    int round = input.round;
+    GeoPoint guess = input.guess;
     if (round != rounds.size() + 1 || round > targets.size()) {
       throw new IllegalStateException("Rounds must be recorded once, in order.");
     }
-    String id = target(round).id;
+    ChallengeTarget target = target(round);
+    String id = target.id;
     RoundResult result;
     if (guess == null) {
       result = RoundResult.missed(round, id);
     } else {
-      double distance = guess.distanceTo(photoLocation);
-      result = new RoundResult(round, id, guess, distance, scoreForDistance(distance));
+      double distance = guess.distanceTo(input.photoLocation);
+      result = new RoundResult(round, id, guess, distance, RoundScoring.scoreForDistance(distance));
     }
     rounds.add(result);
     if (rounds.size() == targets.size()) {
       int total = rounds.stream().mapToInt(RoundResult::getScore).sum();
       completed = new DailyResult(null, player, date, rounds, total, clock.instant());
     }
-    return result;
+    output.roundFinished(new FinishRoundOutputData(result, target.name, targets.size()));
   }
 
-  /**
-   * Converts the distance in kilometres to round points using exponential decay.
-   *
-   * @param distanceKm great-circle distance in kilometres
-   * @return points for a submitted guess, from 0 to 5000 inclusive
-   */
-  public static int scoreForDistance(double distanceKm) {
-    double tuningConstant = 5000.0; // constant used to tune the scoring function
-    return (int) Math.round(5000 * Math.exp(-Math.pow(distanceKm / tuningConstant, 2)));
+  @Override
+  public void saveGame() {
+    if (completed == null) {
+      throw new IllegalStateException("Challenge is incomplete.");
+    }
+    DailyResult saved;
+    try {
+      saved = save();
+    } catch (RuntimeException unavailable) {
+      output.saveFailed();
+      return;
+    }
+    output.gameSaved(saved);
   }
 
   /**
    * Saves the completed result or recovers the result already stored for that day.
    *
    * @return the persisted result for this player and challenge date
-   * @throws IllegalStateException if the challenge is incomplete
    */
-  public DailyResult save() {
-    if (completed == null) {
-      throw new IllegalStateException("Challenge is incomplete.");
-    }
+  private DailyResult save() {
     try {
       results.saveCompletedResult(completed);
       return completed;

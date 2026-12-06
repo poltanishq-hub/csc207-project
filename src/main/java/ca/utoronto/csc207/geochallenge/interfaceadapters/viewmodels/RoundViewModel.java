@@ -1,15 +1,11 @@
 package ca.utoronto.csc207.geochallenge.interfaceadapters.viewmodels;
 
+import ca.utoronto.csc207.geochallenge.entities.DailyResult;
+import ca.utoronto.csc207.geochallenge.entities.GeoPoint;
 import java.beans.PropertyChangeListener;
 import java.beans.PropertyChangeSupport;
 
-/**
- * The view model for the round-reveal screen (RoundResultView).
- *
- * <p>It stores the text for ONE round: what the player guessed, where the location really was, the
- * distance, and the points. The presenter fills it in and the view displays it. There is no game
- * logic here.
- */
+/** Display state and notifications shared by the game screen and the round reveal. */
 public class RoundViewModel {
 
   /** Creates an empty reveal with the default next-round caption. */
@@ -18,6 +14,70 @@ public class RoundViewModel {
   // Event fired when something happens
   /** Property name published when the round reveal changes. */
   public static final String ROUND_CHANGED = "roundChanged";
+
+  public static final String GAME_CHECKED = "gameChecked";
+  public static final String PHOTO_LOADED = "photoLoaded";
+  public static final String GAME_SAVED = "gameSaved";
+  public static final String LOOKUP_FAILED = "lookupFailed";
+  public static final String PHOTO_UNAVAILABLE =
+      "Photo unavailable. Check your connection and Mapillary access token.";
+  public static final String PHOTO_FAILED = "photoFailed";
+  public static final String SAVE_FAILED = "saveFailed";
+
+  private boolean finalRound;
+  private DailyResult savedResult;
+  private byte[] photoBytes;
+  private GeoPoint photoLocation;
+  private String credit;
+
+  public boolean isFinalRound() {
+    return finalRound;
+  }
+
+  public void setFinalRound(boolean finalRound) {
+    this.finalRound = finalRound;
+  }
+
+  public DailyResult getSavedResult() {
+    return savedResult;
+  }
+
+  public byte[] getPhotoBytes() {
+    return photoBytes;
+  }
+
+  public GeoPoint getPhotoLocation() {
+    return photoLocation;
+  }
+
+  public String getCredit() {
+    return credit;
+  }
+
+  /** Publishes the stored result, or null when the player can start a new game. */
+  public void gameChecked(DailyResult result) {
+    savedResult = result;
+    support.firePropertyChange(GAME_CHECKED, null, this);
+  }
+
+  /** Publishes image bytes, capture position, and attribution together. */
+  public void photoLoaded(byte[] bytes, GeoPoint position, String attribution) {
+    photoBytes = bytes;
+    photoLocation = position;
+    credit = attribution;
+    support.firePropertyChange(PHOTO_LOADED, null, this);
+  }
+
+  /** Publishes the durable result that the summary screen can open. */
+  public void gameSaved(DailyResult result) {
+    savedResult = result;
+    support.firePropertyChange(GAME_SAVED, null, this);
+  }
+
+  /** Notifies the view which operation can be retried and what to show the player. */
+  public void reportFailure(String operation, String message) {
+    support.firePropertyChange(operation, null, message);
+  }
 
   private final PropertyChangeSupport support = new PropertyChangeSupport(this);
 

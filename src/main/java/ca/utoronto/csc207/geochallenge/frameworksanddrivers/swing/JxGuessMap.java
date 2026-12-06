@@ -1,7 +1,7 @@
 package ca.utoronto.csc207.geochallenge.frameworksanddrivers.swing;
 
 import ca.utoronto.csc207.geochallenge.entities.GeoPoint;
-import com.example.maps.MapServiceImplementation;
+import com.example.maps.JxMapService;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.Rectangle;
@@ -19,7 +19,7 @@ import org.jxmapviewer.viewer.TileFactory;
 
 /** Connects the original Swing map's markers and tile availability to the round screen. */
 public final class JxGuessMap implements SwingGuessMap {
-  private final MapServiceImplementation service = new MapServiceImplementation();
+  private final JxMapService service;
   private final JXMapViewer viewer;
   private final Timer tileCheck = new Timer(250, event -> checkTiles());
   private Consumer<Status> listener;
@@ -29,9 +29,11 @@ public final class JxGuessMap implements SwingGuessMap {
   /**
    * Opens the JXMapViewer service and connects its click handler.
    *
+   * @param service map service owned by this game
    * @param changed action to enable confirmation after a marker is placed
    */
-  public JxGuessMap(Runnable changed) {
+  public JxGuessMap(JxMapService service, Runnable changed) {
+    this.service = service;
     service.loadMap();
     viewer = service.getViewer();
     JLabel credit = new JLabel(viewer.getTileFactory().getInfo().getAttribution());

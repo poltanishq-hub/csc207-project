@@ -11,7 +11,7 @@ public class MapServiceFactory {
    *
    * @return a fresh Swing map service
    */
-  public static MapService getMapService() {
+  public static JxMapService getMapService() {
     return new MapServiceImplementation();
   }
 }

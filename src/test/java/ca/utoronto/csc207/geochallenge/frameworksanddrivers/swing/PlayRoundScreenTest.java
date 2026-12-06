@@ -10,10 +10,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
+import ca.utoronto.csc207.geochallenge.GameComposition;
 import ca.utoronto.csc207.geochallenge.entities.GeoPoint;
 import ca.utoronto.csc207.geochallenge.frameworksanddrivers.dataaccess.InMemoryResultRepository;
 import ca.utoronto.csc207.geochallenge.testing.OfflineRoundMap;
-import ca.utoronto.csc207.geochallenge.usecases.challenge.DailyGameSession;
+import ca.utoronto.csc207.geochallenge.usecases.challenge.ChallengeTarget;
 import ca.utoronto.csc207.geochallenge.usecases.challenge.RoundPhotoSource;
 import java.io.IOException;
 import java.time.Clock;
@@ -24,8 +25,11 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 class PlayRoundScreenTest {
-  private final DailyGameSession game =
-      new DailyGameSession(UUID.randomUUID(), Clock.systemUTC(), new InMemoryResultRepository());
+  private final UUID player = UUID.randomUUID();
+  private final Clock clock =
+      Clock.fixed(java.time.Instant.parse("2026-12-04T12:00:00Z"), java.time.ZoneOffset.UTC);
+  private final InMemoryResultRepository results = new InMemoryResultRepository();
+  private final java.time.LocalDate day = java.time.LocalDate.now(clock);
   private final AtomicBoolean left = new AtomicBoolean();
   private ChallengeGameView screen;
   private OfflineRoundMap map;
@@ -47,15 +51,19 @@ class PlayRoundScreenTest {
     screen =
         onEdt(
             () ->
-                new ChallengeGameView(
-                    game,
-                    target -> {
-                      assertEquals(game.target(1).id, target.id);
-                      if (loads.incrementAndGet() == 1) {
-                        return new RoundPhotoSource.Photo(new byte[0], OfflineRoundMap.POSITION);
-                      }
-                      return OfflineRoundMap.photo();
-                    },
+                GameComposition.createGame(
+                    player,
+                    clock,
+                    results,
+                    () ->
+                        target -> {
+                          assertEquals(ChallengeTarget.forDate(day).get(0).id, target.id);
+                          if (loads.incrementAndGet() == 1) {
+                            return new RoundPhotoSource.Photo(
+                                new byte[0], OfflineRoundMap.POSITION);
+                          }
+                          return OfflineRoundMap.photo();
+                        },
                     changed -> {
                       if (opens.incrementAndGet() == 1) {
                         throw new IOException("local map unavailable");
@@ -79,7 +87,7 @@ class PlayRoundScreenTest {
     assertFalse(onEdt(() -> button(screen, "Confirm guess").isEnabled()));
     click(screen, "Return home");
     assertTrue(left.get());
-    assertTrue(game.savedResult().isEmpty());
+    assertTrue(results.resultFor(player, day).isEmpty());
     assertEquals(2, opens.get());
     assertEquals(2, loads.get());
   }
@@ -91,9 +99,11 @@ class PlayRoundScreenTest {
     screen =
         onEdt(
             () ->
-                new ChallengeGameView(
-                    game,
-                    target -> photo,
+                GameComposition.createGame(
+                    player,
+                    clock,
+                    results,
+                    () -> target -> photo,
                     changed -> map = new OfflineRoundMap(changed),
                     () -> left.set(true),
                     result -> fail("unfinished game opened results")));
@@ -106,6 +116,37 @@ class PlayRoundScreenTest {
     await(
         "round three ready",
         () -> hasLabel(screen, "Round 3 of 5") && button(screen, "Show map").isEnabled());
+  }
+
+  @Test
+  void retriesPhotoConfigurationWithoutStartingAnotherMapOrRound() throws Exception {
+    AtomicInteger initializations = new AtomicInteger();
+    AtomicInteger openedMaps = new AtomicInteger();
+    screen =
+        onEdt(
+            () ->
+                GameComposition.createGame(
+                    player,
+                    clock,
+                    results,
+                    () -> {
+                      if (initializations.incrementAndGet() == 1) {
+                        throw new IllegalStateException("Missing photo token");
+                      }
+                      return target -> OfflineRoundMap.photo();
+                    },
+                    changed -> {
+                      openedMaps.incrementAndGet();
+                      return map = new OfflineRoundMap(changed);
+                    },
+                    () -> left.set(true),
+                    result -> fail("Game is unfinished")));
+    await("configuration error", () -> hasLabel(screen, "Missing photo token"));
+    click(screen, "Retry");
+    await("first round ready", () -> button(screen, "Show map").isEnabled());
+    assertTrue(onEdt(() -> hasLabel(screen, "Round 1 of 5")));
+    assertEquals(1, openedMaps.get());
+    assertEquals(2, initializations.get());
   }
 
   private void confirmMapGuess(GeoPoint guess) throws Exception {
@@ -125,9 +166,11 @@ class PlayRoundScreenTest {
     screen =
         onEdt(
             () ->
-                new ChallengeGameView(
-                    game,
-                    target -> OfflineRoundMap.photo(),
+                GameComposition.createGame(
+                    player,
+                    clock,
+                    results,
+                    () -> target -> OfflineRoundMap.photo(),
                     changed -> {
                       map = new OfflineRoundMap(changed);
                       map.setAvailable(false);
@@ -157,7 +200,10 @@ class PlayRoundScreenTest {
     click(screen, "Show photo");
     click(screen, "Show map");
     click(screen, "Confirm guess");
-    assertTrue(onEdt(() -> hasLabel(screen, "Actual location: " + game.target(1).name)));
+    assertTrue(
+        onEdt(
+            () ->
+                hasLabel(screen, "Actual location: " + ChallengeTarget.forDate(day).get(0).name)));
     click(screen, "Next round");
     await("second photo", () -> button(screen, "Show map").isEnabled());
     assertTrue(onEdt(() -> hasLabel(screen, "Round 2 of 5")));

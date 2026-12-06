@@ -157,6 +157,41 @@ classDiagram
     Friendship --> PlayerProfile : addresseeId
 ```
 
+**UC2 · Confirm a guess.** The controller and presenter depend on boundaries owned by the use case. The game and reveal views observe the same view model. The session gets photos and persists results through separate data access interfaces.
+
+```mermaid
+classDiagram
+    class DailyGameInputBoundary {
+        <<interface>>
+        +finishRound(FinishRoundInputData)
+    }
+    class DailyGameOutputBoundary {
+        <<interface>>
+        +roundFinished(FinishRoundOutputData)
+    }
+    class ResultRepository {
+        <<interface>>
+    }
+    class RoundPhotoSource {
+        <<interface>>
+    }
+    ChallengeGameView --> DailyGameController : submits guess
+    DailyGameController --> DailyGameInputBoundary
+    DailyGameController ..> FinishRoundInputData : creates
+    DailyGameSession ..|> DailyGameInputBoundary
+    DailyGameSession --> DailyGameOutputBoundary : publishes
+    DailyGameSession ..> FinishRoundOutputData : creates
+    DailyGameSession --> RoundResult : records
+    DailyGameSession --> ResultRepository
+    DailyGameSession --> RoundPhotoSource
+    SupabaseResultRepository ..|> ResultRepository
+    MapillaryPhotoSource ..|> RoundPhotoSource
+    RoundResultPresenter ..|> DailyGameOutputBoundary
+    RoundResultPresenter --> RoundViewModel : updates
+    RoundResultView --> RoundViewModel : observes
+    ChallengeGameView --> RoundViewModel : observes
+```
+
 ### Sequence Diagrams
 
 **UC1 · Start a session.** The gateway handles the provider calls. The interactor starts the session only after it has a player profile.
@@ -187,21 +222,29 @@ sequenceDiagram
     actor Player
     participant V as ChallengeGameView
     participant M as JxGuessMap
+    participant C as DailyGameController
     participant S as DailyGameSession
     participant P as RoundResultPresenter
-    participant R as SupabaseResultRepository
+    participant VM as RoundViewModel
+    participant R as ResultRepository
     Player->>V: Confirm guess
     V->>M: reveal(actual)
     M-->>V: Locked guess
-    V->>S: finishRound(round, guess, actual)
-    S-->>V: RoundResult
-    V->>P: present(result)
+    V->>C: finishRound(round, guess, actual)
+    C->>S: finishRound(input) via input boundary
+    S->>P: roundFinished(output) via output boundary
+    P->>VM: Publish formatted reveal
+    VM-->>V: Round changed
     alt Rounds 1 through 4
         V-->>Player: Reveal and Next round
     else Round 5
-        V->>S: save()
+        V->>C: saveGame()
+        C->>S: saveGame() via input boundary
         S->>R: saveCompletedResult(completed)
-        V-->>Player: Offer View final results after save
+        S->>P: gameSaved(result) via output boundary
+        P->>VM: Publish saved result
+        VM-->>V: Game saved
+        V-->>Player: Offer View final results
     end
 ```
 

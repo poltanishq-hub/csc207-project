@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import ca.utoronto.csc207.geochallenge.entities.GeoPoint;
 import ca.utoronto.csc207.geochallenge.entities.RoundResult;
 import ca.utoronto.csc207.geochallenge.interfaceadapters.viewmodels.RoundViewModel;
+import ca.utoronto.csc207.geochallenge.usecases.challenge.FinishRoundOutputData;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -13,7 +14,7 @@ class RoundResultPresenterTest {
   @Test
   void publishesOneCompleteRevealForGuessAndOneForMissedRound() {
     RoundViewModel model = new RoundViewModel();
-    RoundResultPresenter presenter = new RoundResultPresenter(model);
+    RoundResultPresenter presenter = new RoundResultPresenter(model, Runnable::run);
     List<List<String>> reveals = new ArrayList<>();
     model.addPropertyChangeListener(
         event -> {
@@ -28,8 +29,14 @@ class RoundResultPresenterTest {
                   model.getNextButtonText()));
         });
 
-    presenter.present(new RoundResult(4, "london-whitehall", new GeoPoint(51.5, -0.1), 2.25, 4994));
-    presenter.present(RoundResult.missed(5, "paris-rivoli"));
+    presenter.roundFinished(
+        new FinishRoundOutputData(
+            new RoundResult(4, "london-whitehall", new GeoPoint(51.5, -0.1), 2.25, 4994),
+            "Whitehall, London",
+            5));
+    presenter.roundFinished(
+        new FinishRoundOutputData(
+            RoundResult.missed(5, "paris-rivoli"), "Rue de Rivoli, Paris", 5));
 
     assertEquals(
         List.of(

@@ -34,7 +34,6 @@ import ca.utoronto.csc207.geochallenge.usecases.auth.LoginInteractor;
 import ca.utoronto.csc207.geochallenge.usecases.auth.LogoutInteractor;
 import ca.utoronto.csc207.geochallenge.usecases.auth.RegisterInteractor;
 import ca.utoronto.csc207.geochallenge.usecases.auth.UserSession;
-import ca.utoronto.csc207.geochallenge.usecases.challenge.DailyGameSession;
 import ca.utoronto.csc207.geochallenge.usecases.challenge.ResultRepository;
 import ca.utoronto.csc207.geochallenge.usecases.friends.FriendshipRepository;
 import ca.utoronto.csc207.geochallenge.usecases.friends.ManageFriendsInteractor;
@@ -44,6 +43,7 @@ import java.net.http.HttpClient;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.util.UUID;
 import java.util.function.Consumer;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -83,7 +83,12 @@ public final class Main {
 
   @FunctionalInterface
   interface GameFactory {
-    JPanel create(DailyGameSession session, Runnable home, Consumer<LocalDate> leaderboard);
+    JPanel create(
+        UUID player,
+        Clock clock,
+        ResultRepository results,
+        Runnable home,
+        Consumer<LocalDate> leaderboard);
   }
 
   /** Creates and connects every outer implementation needed by the application flows. */
@@ -167,10 +172,9 @@ public final class Main {
             friendsView,
             (home, leaderboard) ->
                 games.create(
-                    new DailyGameSession(
-                        userSession.currentUser().orElseThrow().getUserId(),
-                        clock,
-                        resultRepository),
+                    userSession.currentUser().orElseThrow().getUserId(),
+                    clock,
+                    resultRepository,
                     home,
                     leaderboard));
     navigator.setDelegate(mainFrame);
