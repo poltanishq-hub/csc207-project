@@ -111,7 +111,7 @@ class CompletedChallengeJourneyTest {
       awaitButton(game, "Confirm guess");
       click(game, "Confirm guess");
       assertTrue(
-          onEdt(() -> hasLabel(game, "Points: " + String.format("%,d", perfect ? 5000 : 0))));
+              onEdt(() -> hasLabel(game, "Points: " + String.format("%,d", perfect ? 5000 : 0))));
       if (round < 5) {
         click(game, "Next round");
       }
@@ -187,7 +187,7 @@ class CompletedChallengeJourneyTest {
     await(
         "score and five rows",
         () ->
-            hasLabel(view, String.format("%,d", 15000) + " / 25,000")
+                hasLabel(view, String.format("%,d", 15000) + " / 25,000")
                 && components(view, JTable.class).get(0).getRowCount() == 5);
     return view;
   }
