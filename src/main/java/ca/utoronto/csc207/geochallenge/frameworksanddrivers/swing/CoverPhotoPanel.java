@@ -42,7 +42,7 @@ final class CoverPhotoPanel extends JPanel {
         int height = (int) Math.ceil(IMAGE.getHeight() * scale);
         g.setRenderingHint(
             RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-        // Keep the tower in frame when the portrait is cropped for the wide Home banner.
+        // Keep the tower in frame when the photo is cropped for the wide Home banner.
         int top = (h - height) / 8;
         g.drawImage(IMAGE, (w - width) / 2, top, width, height, null);
       }
